@@ -56,7 +56,7 @@ export const CoffeeLogForm = () => {
   const [doseG, setDoseG] = useState("");
   const [outputG, setOutputG] = useState("");
 
-  const [overall, setOverall] = useState<number | null>(null);
+  const [rating, setRating] = useState<number | null>(null);
   const [acidity, setAcidity] = useState<number | null>(null);
   const [sweetness, setSweetness] = useState<number | null>(null);
   const [body, setBody] = useState<number | null>(null);
@@ -90,7 +90,7 @@ export const CoffeeLogForm = () => {
   }, []);
 
   const metrics = [
-    overall,
+    rating,
     acidity,
     sweetness,
     body,
@@ -141,7 +141,7 @@ export const CoffeeLogForm = () => {
           brewTimeSeconds: brewTimeSeconds ? Number(brewTimeSeconds) : null,
           doseG: Number(doseG),
           outputG: Number(outputG),
-          overall: overall!,
+          rating: rating!,
           acidity: acidity!,
           sweetness: sweetness!,
           body: body!,
@@ -157,7 +157,7 @@ export const CoffeeLogForm = () => {
       setBrewTimeSeconds("");
       setDoseG("");
       setOutputG("");
-      setOverall(null);
+      setRating(null);
       setAcidity(null);
       setSweetness(null);
       setBody(null);
@@ -263,7 +263,7 @@ export const CoffeeLogForm = () => {
       </div>
 
       <div className="border-t border-[var(--divider)] pt-4">
-        <TickRow label="Overall" value={overall} onChange={setOverall} />
+        <TickRow label="Rating" value={rating} onChange={setRating} />
         <TickRow label="Acidity" value={acidity} onChange={setAcidity} />
         <TickRow label="Sweetness" value={sweetness} onChange={setSweetness} />
         <TickRow label="Body" value={body} onChange={setBody} />
