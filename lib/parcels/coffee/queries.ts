@@ -125,8 +125,8 @@ export const getFilteredCoffeeLogs = async (
   let query = supabase.from(LOGS).select("*, coffee_log_tags(tag_id)");
 
   if (filters.brewMethod) query = query.eq("brew_method", filters.brewMethod);
-  if (filters.overallMin !== undefined)
-    query = query.gte("overall", filters.overallMin);
+  if (filters.ratingMin !== undefined)
+    query = query.gte("rating", filters.ratingMin);
   if (filters.acidityMin !== undefined)
     query = query.gte("acidity", filters.acidityMin);
   if (filters.sweetnessMin !== undefined)
@@ -167,7 +167,7 @@ export const createCoffeeLog = async (
       brew_time_seconds: log.brewTimeSeconds,
       dose_g: log.doseG,
       output_g: log.outputG,
-      overall: log.overall,
+      rating: log.rating,
       acidity: log.acidity,
       sweetness: log.sweetness,
       body: log.body,
@@ -220,7 +220,7 @@ const mapLogRow = (row: LogRow): CoffeeLog => ({
   outputG: row.output_g,
   // generated column: always set by Postgres, but typed nullable
   ratio: row.ratio ?? row.output_g / row.dose_g,
-  overall: row.overall,
+  rating: row.rating,
   acidity: row.acidity,
   sweetness: row.sweetness,
   body: row.body,
@@ -235,7 +235,7 @@ const mapLogRow = (row: LogRow): CoffeeLog => ({
 const mapAggregateRow = (row: Tables<"bean_aggregates">): BeanAggregate => ({
   beanId: row.bean_id ?? "",
   brewCount: row.brew_count ?? 0,
-  overall: row.overall ?? 0,
+  rating: row.rating ?? 0,
   acidity: row.acidity ?? 0,
   sweetness: row.sweetness ?? 0,
   body: row.body ?? 0,

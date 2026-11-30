@@ -111,7 +111,7 @@ export type Database = {
           fragrance: number
           id: string
           output_g: number
-          overall: number
+          rating: number
           ratio: number | null
           sweetness: number
         }
@@ -129,7 +129,7 @@ export type Database = {
           fragrance: number
           id?: string
           output_g: number
-          overall: number
+          rating: number
           ratio?: number | null
           sweetness: number
         }
@@ -147,7 +147,7 @@ export type Database = {
           fragrance?: number
           id?: string
           output_g?: number
-          overall?: number
+          rating?: number
           ratio?: number | null
           sweetness?: number
         }
@@ -187,7 +187,7 @@ export type Database = {
           body: number | null
           brew_count: number | null
           fragrance: number | null
-          overall: number | null
+          rating: number | null
           sweetness: number | null
         }
         Relationships: [

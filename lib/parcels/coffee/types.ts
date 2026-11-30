@@ -25,7 +25,7 @@ export type CoffeeLog = {
   doseG: number;
   outputG: number;
   ratio: number;
-  overall: number;
+  rating: number;
   acidity: number;
   sweetness: number;
   body: number;
@@ -46,7 +46,7 @@ export type NewCoffeeLog = Omit<
 export type BeanAggregate = {
   beanId: string;
   brewCount: number;
-  overall: number;
+  rating: number;
   acidity: number;
   sweetness: number;
   body: number;
@@ -62,7 +62,7 @@ export type Tag = {
 
 export type CoffeeLogFilters = {
   brewMethod?: BrewMethod;
-  overallMin?: number;
+  ratingMin?: number;
   acidityMin?: number;
   sweetnessMin?: number;
   bodyMin?: number;
