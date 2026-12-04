@@ -1,6 +1,10 @@
 // app/(app)/coffee/page.tsx
 import { CoffeeLogForm } from "@/components/parcels/coffee/CoffeeLogForm";
+import { getAllBeans, getAllTags } from "@/lib/parcels/coffee/queries";
 
-export default function CoffeePage() {
-  return <CoffeeLogForm />;
+// Server Component: fetches on the server during the request, so the form
+// arrives with its data already in the HTML (no client-side loading state)
+export default async function CoffeePage() {
+  const [beans, tags] = await Promise.all([getAllBeans(), getAllTags()]);
+  return <CoffeeLogForm beans={beans} tags={tags} />;
 }
