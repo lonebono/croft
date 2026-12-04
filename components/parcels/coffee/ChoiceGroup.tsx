@@ -2,7 +2,7 @@
 "use client";
 
 type ChoiceGroupProps<T extends string> = {
-  options: T[];
+  options: readonly T[];
   value: T;
   onChange: (value: T) => void;
 };

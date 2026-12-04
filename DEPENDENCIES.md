@@ -4,7 +4,7 @@ Everything Croft depends on, why it's there, and where it runs. Versions are wha
 
 ## Runtime (`dependencies`): ships with the app
 
-6 packages. This is everything that reaches the browser or the server.
+7 packages. This is everything that reaches the browser or the server.
 
 | Package                 | Version | Why                                                                                   |
 | ----------------------- | ------- | ------------------------------------------------------------------------------------- |
@@ -14,6 +14,7 @@ Everything Croft depends on, why it's there, and where it runs. Versions are wha
 | `@supabase/supabase-js` | 2.110.0 | Supabase client: database queries, auth                                               |
 | `@supabase/ssr`         | 0.12.0  | Cookie-based Supabase sessions for Next (split browser/server clients)                |
 | `lucide-react`          | 1.23.0  | Icons (thin line set, per the design system)                                          |
+| `zod`                   | 4.6.7   | Runtime validation of Server Action input (`lib/parcels/*/schemas.ts`). Server only   |
 
 ## Development (`devDependencies`): never shipped
 

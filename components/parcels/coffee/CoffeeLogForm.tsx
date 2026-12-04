@@ -1,7 +1,7 @@
 // components/parcels/coffee/CoffeeLogForm.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useTransition } from "react";
 import { TickRow } from "./TickRow";
 import { BeanCombobox } from "./BeanCombobox";
 import { TagInput } from "./TagInput";
@@ -9,47 +9,24 @@ import { ChoiceGroup } from "./ChoiceGroup";
 import { NumberStepper } from "./NumberStepper";
 import {
   Bean,
-  BeanOriginType,
-  RoastProfile,
   BrewMethod,
   Tag,
+  BREW_METHODS,
+  ORIGIN_TYPES,
+  ROAST_PROFILES,
 } from "@/lib/parcels/coffee/types";
-import {
-  getAllBeans,
-  getAllTags,
-  getOrCreateBean,
-  createCoffeeLog,
-} from "@/lib/parcels/coffee/queries";
+// type-only import: erased at build time, so zod stays out of the bundle
+import type { NewBrewInput } from "@/lib/parcels/coffee/schemas";
+import { logBrew } from "@/lib/parcels/coffee/actions";
 
-const BREW_METHODS: BrewMethod[] = [
-  "espresso",
-  "pourover",
-  "aeropress",
-  "french-press",
-  "cold-brew",
-  "moka-pot",
-];
-const ORIGIN_TYPES: BeanOriginType[] = ["single-origin", "blend"];
-const ROAST_PROFILES: RoastProfile[] = [
-  "light",
-  "medium",
-  "medium-dark",
-  "dark",
-];
-
-type NewBeanDraft = {
-  name: string;
-  roaster: string;
-  originType: BeanOriginType;
-  roastProfile: RoastProfile;
+type CoffeeLogFormProps = {
+  beans: Bean[];
+  tags: Tag[];
 };
 
-export const CoffeeLogForm = () => {
-  const [beans, setBeans] = useState<Bean[]>([]);
-  const [tags, setTags] = useState<Tag[]>([]);
-
-  const [selectedBean, setSelectedBean] = useState<Bean | null>(null);
-  const [newBeanDraft, setNewBeanDraft] = useState<NewBeanDraft | null>(null);
+export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
+  // existing bean (id only) or a new-bean draft; null until one is picked
+  const [bean, setBean] = useState<NewBrewInput["bean"] | null>(null);
 
   const [brewMethod, setBrewMethod] = useState<BrewMethod>("espresso");
   const [brewTimeSeconds, setBrewTimeSeconds] = useState("");
@@ -65,29 +42,9 @@ export const CoffeeLogForm = () => {
   const [aftertaste, setAftertaste] = useState<number | null>(null);
 
   const [tagNames, setTagNames] = useState<string[]>([]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const loadInitialData = async () => {
-      try {
-        const [beanList, tagList] = await Promise.all([
-          getAllBeans(),
-          getAllTags(),
-        ]);
-        setBeans(beanList);
-        setTags(tagList);
-      } catch {
-        setBeans([]);
-        setTags([]);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadInitialData();
-  }, []);
+  // isPending stays true until the async transition (the action call) settles
+  const [isPending, startTransition] = useTransition();
 
   const metrics = [
     rating,
@@ -99,11 +56,12 @@ export const CoffeeLogForm = () => {
     aftertaste,
   ];
 
+  // UX only: the server re-checks everything in newBrewSchema
   const hasValidBean =
-    selectedBean !== null ||
-    (newBeanDraft !== null &&
-      newBeanDraft.name.trim().length > 0 &&
-      newBeanDraft.roaster.trim().length > 0);
+    bean?.kind === "existing" ||
+    (bean?.kind === "new" &&
+      bean.name.trim().length > 0 &&
+      bean.roaster.trim().length > 0);
 
   const doseValue = Number(doseG);
   const outputValue = Number(outputG);
@@ -117,43 +75,39 @@ export const CoffeeLogForm = () => {
     hasValidBean &&
     hasValidMeasurements &&
     metrics.every((m) => m !== null) &&
-    !isSubmitting;
+    !isPending;
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     setError(null);
-    if (!canSubmit) return;
-    setIsSubmitting(true);
+    if (!canSubmit || !bean) return;
 
-    try {
-      const bean =
-        selectedBean ??
-        (await getOrCreateBean({
-          name: newBeanDraft!.name,
-          roaster: newBeanDraft!.roaster,
-          originType: newBeanDraft!.originType,
-          roastProfile: newBeanDraft!.roastProfile,
-        }));
+    // One plain object, serialized by React into a single POST to the action
+    const payload: NewBrewInput = {
+      bean,
+      brewMethod,
+      brewTimeSeconds: brewTimeSeconds ? Number(brewTimeSeconds) : null,
+      doseG: Number(doseG),
+      outputG: Number(outputG),
+      rating: rating!,
+      acidity: acidity!,
+      sweetness: sweetness!,
+      body: body!,
+      aroma: aroma!,
+      fragrance: fragrance!,
+      aftertaste: aftertaste!,
+      tagNames,
+    };
 
-      await createCoffeeLog(
-        {
-          beanId: bean.id,
-          brewMethod,
-          brewTimeSeconds: brewTimeSeconds ? Number(brewTimeSeconds) : null,
-          doseG: Number(doseG),
-          outputG: Number(outputG),
-          rating: rating!,
-          acidity: acidity!,
-          sweetness: sweetness!,
-          body: body!,
-          aroma: aroma!,
-          fragrance: fragrance!,
-          aftertaste: aftertaste!,
-        },
-        tagNames,
-      );
+    startTransition(async () => {
+      const result = await logBrew(payload);
+      if (!result.ok) {
+        setError(result.error ?? "Failed to log brew");
+        return;
+      }
 
-      setSelectedBean(null);
-      setNewBeanDraft(null);
+      // beans/tags props refresh on their own: the action's revalidatePath
+      // re-renders the page on the server and streams new props down
+      setBean(null);
       setBrewTimeSeconds("");
       setDoseG("");
       setOutputG("");
@@ -165,27 +119,8 @@ export const CoffeeLogForm = () => {
       setFragrance(null);
       setAftertaste(null);
       setTagNames([]);
-
-      const [beanList, tagList] = await Promise.all([
-        getAllBeans(),
-        getAllTags(),
-      ]);
-      setBeans(beanList);
-      setTags(tagList);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to log brew");
-    } finally {
-      setIsSubmitting(false);
-    }
+    });
   };
-
-  if (isLoading) {
-    return (
-      <div className="mx-auto max-w-md py-8">
-        <p className="text-sm text-[var(--text-muted)]">Loading…</p>
-      </div>
-    );
-  }
 
   return (
     <div className="mx-auto max-w-md space-y-4 py-8">
@@ -194,42 +129,33 @@ export const CoffeeLogForm = () => {
       <div className="border-t border-[var(--divider)] pt-4">
         <BeanCombobox
           beans={beans}
-          onSelect={(bean) => {
-            setSelectedBean(bean);
-            setNewBeanDraft(null);
-          }}
-          onCreateNew={(draft) => {
-            setSelectedBean(null);
-            setNewBeanDraft(draft);
-          }}
+          onSelect={(picked) =>
+            setBean(picked ? { kind: "existing", id: picked.id } : null)
+          }
+          onCreateNew={(draft) => setBean({ kind: "new", ...draft })}
         />
 
-        {newBeanDraft && (
+        {/* the kind check narrows `bean`, so roaster etc. type-check below */}
+        {bean?.kind === "new" && (
           <div className="mt-3 space-y-3 border-l-2 border-[var(--accent)] pl-3">
             <input
               type="text"
               placeholder="Roaster"
-              value={newBeanDraft.roaster}
-              onChange={(e) =>
-                setNewBeanDraft({ ...newBeanDraft, roaster: e.target.value })
-              }
+              value={bean.roaster}
+              onChange={(e) => setBean({ ...bean, roaster: e.target.value })}
               className="w-full border-0 border-b border-[var(--divider)] bg-transparent py-1 text-sm text-[var(--text-base)] outline-none focus:border-[var(--accent)]"
             />
 
             <ChoiceGroup
               options={ORIGIN_TYPES}
-              value={newBeanDraft.originType}
-              onChange={(originType) =>
-                setNewBeanDraft({ ...newBeanDraft, originType })
-              }
+              value={bean.originType}
+              onChange={(originType) => setBean({ ...bean, originType })}
             />
 
             <ChoiceGroup
               options={ROAST_PROFILES}
-              value={newBeanDraft.roastProfile}
-              onChange={(roastProfile) =>
-                setNewBeanDraft({ ...newBeanDraft, roastProfile })
-              }
+              value={bean.roastProfile}
+              onChange={(roastProfile) => setBean({ ...bean, roastProfile })}
             />
           </div>
         )}

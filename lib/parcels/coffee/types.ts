@@ -5,6 +5,38 @@ export type RoastProfile = Enums<"roast_profile">;
 export type BeanOriginType = Enums<"bean_origin_type">;
 export type BrewMethod = Enums<"brew_method">;
 
+// Runtime lists of the enum values, in display order. Plain arrays (no zod)
+// so client components can import them without pulling zod into the bundle.
+export const BREW_METHODS = [
+  "espresso",
+  "pourover",
+  "aeropress",
+  "french-press",
+  "cold-brew",
+  "moka-pot",
+] as const satisfies readonly BrewMethod[];
+export const ORIGIN_TYPES = [
+  "single-origin",
+  "blend",
+] as const satisfies readonly BeanOriginType[];
+export const ROAST_PROFILES = [
+  "light",
+  "medium",
+  "medium-dark",
+  "dark",
+] as const satisfies readonly RoastProfile[];
+
+// `satisfies` only rejects values that aren't in the enum. These make tsc
+// fail the other way too: a new DB enum value missing from its list.
+// AssertNever only accepts `never`, so any value left over by Exclude is a
+// type error naming the missing value. Exported only so lint sees it used.
+type AssertNever<T extends never> = T;
+export type EnumListsComplete = [
+  AssertNever<Exclude<BrewMethod, (typeof BREW_METHODS)[number]>>,
+  AssertNever<Exclude<BeanOriginType, (typeof ORIGIN_TYPES)[number]>>,
+  AssertNever<Exclude<RoastProfile, (typeof ROAST_PROFILES)[number]>>,
+];
+
 export type Bean = {
   id: string;
   name: string;

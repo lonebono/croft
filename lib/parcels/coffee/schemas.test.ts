@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { newBrewSchema, type NewBrewInput } from "./schemas";
+
+const valid: NewBrewInput = {
+  bean: { kind: "existing", id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f" },
+  brewMethod: "pourover",
+  brewTimeSeconds: 180,
+  doseG: 15,
+  outputG: 250,
+  rating: 4,
+  acidity: 3,
+  sweetness: 4,
+  body: 2,
+  aroma: 5,
+  fragrance: 4,
+  aftertaste: 3,
+  tagNames: [],
+};
+
+const errorFor = (input: unknown) => {
+  const result = newBrewSchema.safeParse(input);
+  return result.success ? null : result.error.issues[0].message;
+};
+
+describe("newBrewSchema", () => {
+  it("accepts a brew with an existing bean", () => {
+    expect(newBrewSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it("accepts a brew with a new bean and trims its fields", () => {
+    const result = newBrewSchema.parse({
+      ...valid,
+      bean: {
+        kind: "new",
+        name: "  Kenya AA ",
+        roaster: " Yardstick",
+        originType: "single-origin",
+        roastProfile: "light",
+      },
+    });
+    expect(result.bean).toEqual({
+      kind: "new",
+      name: "Kenya AA",
+      roaster: "Yardstick",
+      originType: "single-origin",
+      roastProfile: "light",
+    });
+  });
+
+  it("accepts a null brew time", () => {
+    expect(errorFor({ ...valid, brewTimeSeconds: null })).toBeNull();
+  });
+
+  it.each([0, 6, 2.5])("rejects rating %s", (rating) => {
+    expect(errorFor({ ...valid, rating })).toMatch(/rating/);
+  });
+
+  it("rejects a zero dose", () => {
+    expect(errorFor({ ...valid, doseG: 0 })).toBe("dose must be more than 0");
+  });
+
+  it("rejects an output that overflows numeric(5,2)", () => {
+    expect(errorFor({ ...valid, outputG: 1000 })).toBe(
+      "output must be under 1000 g",
+    );
+  });
+
+  it("rejects a non-integer brew time", () => {
+    expect(errorFor({ ...valid, brewTimeSeconds: 12.5 })).toBe(
+      "brew time must be whole seconds",
+    );
+  });
+
+  it("rejects a whitespace-only new bean name", () => {
+    expect(
+      errorFor({
+        ...valid,
+        bean: {
+          kind: "new",
+          name: "   ",
+          roaster: "Yardstick",
+          originType: "blend",
+          roastProfile: "dark",
+        },
+      }),
+    ).toBe("bean name is required");
+  });
+
+  it("rejects an unknown brew method", () => {
+    expect(errorFor({ ...valid, brewMethod: "siphon" })).not.toBeNull();
+  });
+
+  it("rejects an existing bean with a malformed id", () => {
+    expect(
+      errorFor({ ...valid, bean: { kind: "existing", id: "not-a-uuid" } }),
+    ).toBe("invalid bean");
+  });
+
+  it("rejects a missing field, as a raw POST might send", () => {
+    const withoutRating: Partial<NewBrewInput> = { ...valid };
+    delete withoutRating.rating;
+    expect(errorFor(withoutRating)).not.toBeNull();
+  });
+
+  it("trims and dedupes tags", () => {
+    const result = newBrewSchema.parse({
+      ...valid,
+      tagNames: ["fruity", " fruity ", "floral"],
+    });
+    expect(result.tagNames).toEqual(["fruity", "floral"]);
+  });
+
+  it("rejects an empty tag", () => {
+    expect(errorFor({ ...valid, tagNames: ["  "] })).not.toBeNull();
+  });
+});

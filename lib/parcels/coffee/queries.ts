@@ -1,6 +1,9 @@
-import { createClient } from "@/lib/supabase/client";
+// Server-only: imported by Server Components and Server Actions, never by
+// client components. The server client is per-request (it reads the
+// session cookie), so each function creates its own instead of sharing a
+// module-level one.
+import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
-const supabase = createClient();
 import {
   Bean,
   NewBean,
@@ -12,7 +15,9 @@ import {
 } from "./types";
 import {
   CoffeeLogNotFoundError,
+  CoffeeLogReadError,
   CoffeeLogWriteError,
+  BeanReadError,
   BeanWriteError,
 } from "./errors";
 
@@ -24,6 +29,7 @@ const LOG_TAGS = "coffee_log_tags";
 // ---------- beans ----------
 
 export const getOrCreateBean = async (bean: NewBean): Promise<Bean> => {
+  const supabase = await createClient();
   const { data: existing, error: findError } = await supabase
     .from(BEANS)
     .select("*")
@@ -51,27 +57,30 @@ export const getOrCreateBean = async (bean: NewBean): Promise<Bean> => {
 };
 
 export const getAllBeans = async (): Promise<Bean[]> => {
+  const supabase = await createClient();
   const { data, error } = await supabase.from(BEANS).select("*").order("name");
-  if (error) throw new BeanWriteError(error.message);
+  if (error) throw new BeanReadError(error.message);
   return (data ?? []).map(mapBeanRow);
 };
 
 export const getAllTags = async (): Promise<Tag[]> => {
+  const supabase = await createClient();
   const { data, error } = await supabase.from(TAGS).select("*").order("name");
-  if (error) throw new CoffeeLogWriteError(error.message);
+  if (error) throw new CoffeeLogReadError(error.message);
   return data ?? [];
 };
 
 export const getBeanAggregate = async (
   beanId: string,
 ): Promise<BeanAggregate | null> => {
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("bean_aggregates")
     .select("*")
     .eq("bean_id", beanId)
     .maybeSingle();
 
-  if (error) throw new BeanWriteError(error.message);
+  if (error) throw new BeanReadError(error.message);
   return data ? mapAggregateRow(data) : null;
 };
 
@@ -80,6 +89,7 @@ export const getBeanAggregate = async (
 const getOrCreateTagIds = async (tagNames: string[]): Promise<string[]> => {
   if (!tagNames.length) return [];
 
+  const supabase = await createClient();
   const { data: existing, error: findError } = await supabase
     .from(TAGS)
     .select("*")
@@ -106,6 +116,7 @@ const getOrCreateTagIds = async (tagNames: string[]): Promise<string[]> => {
 // ---------- coffee logs ----------
 
 export const getLatestCoffeeLog = async (): Promise<CoffeeLog> => {
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from(LOGS)
     .select("*, coffee_log_tags(tag_id)")
@@ -113,7 +124,7 @@ export const getLatestCoffeeLog = async (): Promise<CoffeeLog> => {
     .limit(1)
     .maybeSingle();
 
-  if (error) throw new CoffeeLogWriteError(error.message);
+  if (error) throw new CoffeeLogReadError(error.message);
   if (!data) throw new CoffeeLogNotFoundError();
 
   return mapLogRow(data);
@@ -122,6 +133,7 @@ export const getLatestCoffeeLog = async (): Promise<CoffeeLog> => {
 export const getFilteredCoffeeLogs = async (
   filters: CoffeeLogFilters = {},
 ): Promise<CoffeeLog[]> => {
+  const supabase = await createClient();
   let query = supabase.from(LOGS).select("*, coffee_log_tags(tag_id)");
 
   if (filters.brewMethod) query = query.eq("brew_method", filters.brewMethod);
@@ -140,7 +152,7 @@ export const getFilteredCoffeeLogs = async (
     query = query.gte("aftertaste", filters.aftertasteMin);
 
   const { data, error } = await query.order("brewed_at", { ascending: false });
-  if (error) throw new CoffeeLogWriteError(error.message);
+  if (error) throw new CoffeeLogReadError(error.message);
 
   let logs = (data ?? []).map(mapLogRow);
 
@@ -159,6 +171,7 @@ export const createCoffeeLog = async (
   log: NewCoffeeLog,
   tagNames: string[] = [],
 ): Promise<CoffeeLog> => {
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from(LOGS)
     .insert({
