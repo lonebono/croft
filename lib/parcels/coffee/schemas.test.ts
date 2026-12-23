@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newBrewSchema, type NewBrewInput } from "./schemas";
 
 const valid: NewBrewInput = {
+  id: "8d3c1f52-0b7e-4c39-a6d4-5e9f7a2b1c80",
   bean: { kind: "existing", id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f" },
   brewMethod: "pourover",
   brewTimeSeconds: 180,
@@ -94,6 +95,10 @@ describe("newBrewSchema", () => {
     expect(
       errorFor({ ...valid, bean: { kind: "existing", id: "not-a-uuid" } }),
     ).toBe("invalid bean");
+  });
+
+  it("rejects a malformed log id", () => {
+    expect(errorFor({ ...valid, id: "1" })).toBe("invalid log id");
   });
 
   it("rejects a missing field, as a raw POST might send", () => {

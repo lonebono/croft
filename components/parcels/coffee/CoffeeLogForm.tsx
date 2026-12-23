@@ -17,7 +17,7 @@ import {
 } from "@/lib/parcels/coffee/types";
 // type-only import: erased at build time, so zod stays out of the bundle
 import type { NewBrewInput } from "@/lib/parcels/coffee/schemas";
-import { logBrew } from "@/lib/parcels/coffee/actions";
+import { logBrew, type LogBrewResult } from "@/lib/parcels/coffee/actions";
 
 type CoffeeLogFormProps = {
   beans: Bean[];
@@ -25,6 +25,10 @@ type CoffeeLogFormProps = {
 };
 
 export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
+  // The log's primary key. Kept until a save succeeds, so retrying after a
+  // failure updates the same row instead of adding a second brew
+  const [logId, setLogId] = useState(() => crypto.randomUUID());
+
   // existing bean (id only) or a new-bean draft; null until one is picked
   const [bean, setBean] = useState<NewBrewInput["bean"] | null>(null);
 
@@ -83,6 +87,7 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
 
     // One plain object, serialized by React into a single POST to the action
     const payload: NewBrewInput = {
+      id: logId,
       bean,
       brewMethod,
       brewTimeSeconds: brewTimeSeconds ? Number(brewTimeSeconds) : null,
@@ -99,12 +104,21 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
     };
 
     startTransition(async () => {
-      const result = await logBrew(payload);
+      let result: LogBrewResult;
+      try {
+        result = await logBrew(payload);
+      } catch {
+        // Connection dropped or the server crashed. Uncaught, this would hit
+        // the error boundary and unmount the form with everything typed in it
+        setError("Couldn't confirm the save. Try again, it won't log twice.");
+        return;
+      }
       if (!result.ok) {
         setError(result.error ?? "Failed to log brew");
         return;
       }
 
+      setLogId(crypto.randomUUID());
       // beans/tags props refresh on their own: the action's revalidatePath
       // re-renders the page on the server and streams new props down
       setBean(null);

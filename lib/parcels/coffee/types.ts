@@ -67,10 +67,8 @@ export type CoffeeLog = {
   tagIds: string[];
 };
 
-export type NewCoffeeLog = Omit<
-  CoffeeLog,
-  "id" | "ratio" | "brewedAt" | "tagIds"
-> & {
+// id is included: the form generates it so a retry targets the same row
+export type NewCoffeeLog = Omit<CoffeeLog, "ratio" | "brewedAt" | "tagIds"> & {
   brewedAt?: string;
   tagIds?: string[];
 };

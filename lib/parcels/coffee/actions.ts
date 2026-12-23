@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { AppError } from "@/lib/errors";
-import { createCoffeeLog, getOrCreateBean } from "./queries";
+import { getOrCreateBean, saveCoffeeLog } from "./queries";
 import { newBrewSchema, type NewBrewInput } from "./schemas";
 
 export type LogBrewResult = { ok: boolean; error: string | null };
@@ -29,7 +29,7 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
             })
           ).id;
 
-    await createCoffeeLog({ ...log, beanId }, tagNames);
+    await saveCoffeeLog({ ...log, beanId }, tagNames);
   } catch (err) {
     // Expected failures (DB rejected the write, network) become form errors;
     // anything else is a bug and goes to the error boundary

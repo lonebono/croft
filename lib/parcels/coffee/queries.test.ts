@@ -1,0 +1,214 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CoffeeLogWriteError } from "./errors";
+import { saveCoffeeLog } from "./queries";
+import type { NewCoffeeLog } from "./types";
+
+// ---------- in-memory Supabase ----------
+// Covers only the calls saveCoffeeLog makes. It checks our sequencing, not
+// Postgres itself: RLS and real constraints still need a real save.
+
+type Row = Record<string, unknown>;
+type Result = {
+  data: unknown;
+  error: { code: string; message: string } | null;
+};
+
+const { db, failing } = vi.hoisted(() => ({
+  db: {} as Record<string, Record<string, unknown>[]>,
+  failing: new Set<string>(),
+}));
+
+const UNIQUE_KEYS: Record<string, string[]> = {
+  coffee_logs: ["id"],
+  tags: ["name"],
+  coffee_log_tags: ["coffee_log_id", "tag_id"],
+};
+
+class FakeQuery {
+  private op = "select";
+  private rows: Row[] = [];
+  private ignoreDuplicates = false;
+  private filters: ((row: Row) => boolean)[] = [];
+  private isSingle = false;
+
+  constructor(private table: string) {}
+
+  select() {
+    return this;
+  }
+  insert(rows: Row | Row[]) {
+    this.op = "insert";
+    this.rows = [rows].flat();
+    return this;
+  }
+  upsert(rows: Row[], options: { ignoreDuplicates: boolean }) {
+    this.insert(rows);
+    this.op = "upsert";
+    this.ignoreDuplicates = options.ignoreDuplicates;
+    return this;
+  }
+  update(values: Row) {
+    this.op = "update";
+    this.rows = [values];
+    return this;
+  }
+  delete() {
+    this.op = "delete";
+    return this;
+  }
+  eq(column: string, value: unknown) {
+    this.filters.push((row) => row[column] === value);
+    return this;
+  }
+  in(column: string, values: unknown[]) {
+    this.filters.push((row) => values.includes(row[column]));
+    return this;
+  }
+  not(column: string, _operator: "in", list: string) {
+    const values = list.slice(1, -1).split(",");
+    this.filters.push((row) => !values.includes(row[column] as string));
+    return this;
+  }
+  single() {
+    this.isSingle = true;
+    return this;
+  }
+
+  // `await` calls this, like it does on a real Supabase query
+  then(resolve: (value: Result) => void) {
+    resolve(this.run());
+  }
+
+  private run(): Result {
+    if (failing.has(`${this.table}.${this.op}`))
+      return { data: null, error: { code: "", message: "fetch failed" } };
+
+    const matches = (row: Row) => this.filters.every((f) => f(row));
+    let result: Row[];
+
+    if (this.op === "insert" || this.op === "upsert") {
+      result = [];
+      for (const row of this.rows) {
+        const isDuplicate = db[this.table].some((existing) =>
+          UNIQUE_KEYS[this.table].every((key) => existing[key] === row[key]),
+        );
+        if (isDuplicate && this.ignoreDuplicates) continue;
+        if (isDuplicate)
+          return { data: null, error: { code: "23505", message: "duplicate" } };
+        const saved = { id: `${this.table}-${db[this.table].length}`, ...row };
+        db[this.table].push(saved);
+        result.push(saved);
+      }
+    } else if (this.op === "update") {
+      result = db[this.table].filter(matches);
+      for (const row of result) Object.assign(row, this.rows[0]);
+    } else if (this.op === "delete") {
+      result = db[this.table].filter(matches);
+      db[this.table] = db[this.table].filter((row) => !matches(row));
+    } else {
+      result = db[this.table].filter(matches);
+    }
+
+    return { data: this.isSingle ? result[0] : result, error: null };
+  }
+}
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ from: (table: string) => new FakeQuery(table) }),
+}));
+
+// ---------- tests ----------
+
+const log: NewCoffeeLog = {
+  id: "log-1",
+  beanId: "bean-1",
+  brewMethod: "pourover",
+  brewTimeSeconds: 180,
+  doseG: 15,
+  outputG: 250,
+  rating: 3,
+  acidity: 3,
+  sweetness: 4,
+  body: 2,
+  aroma: 5,
+  fragrance: 4,
+  aftertaste: 3,
+};
+
+const linkedTagNames = () =>
+  db.coffee_log_tags.map(
+    (link) => db.tags.find((tag) => tag.id === link.tag_id)?.name,
+  );
+
+describe("saveCoffeeLog", () => {
+  beforeEach(() => {
+    failing.clear();
+    Object.assign(db, { coffee_logs: [], tags: [], coffee_log_tags: [] });
+  });
+
+  it("saves the log with its tags", async () => {
+    await saveCoffeeLog(log, ["fruity", "floral"]);
+
+    expect(db.coffee_logs).toHaveLength(1);
+    expect(linkedTagNames()).toEqual(["fruity", "floral"]);
+  });
+
+  it("updates the same log on a second save, latest values and tags winning", async () => {
+    await saveCoffeeLog(log, ["fruity", "floral"]);
+    await saveCoffeeLog({ ...log, rating: 4 }, ["floral", "nutty"]);
+
+    expect(db.coffee_logs).toHaveLength(1);
+    expect(db.coffee_logs[0].rating).toBe(4);
+    expect(linkedTagNames()).toEqual(["floral", "nutty"]);
+  });
+
+  it("clears the tags when the second save has none", async () => {
+    await saveCoffeeLog(log, ["fruity"]);
+    await saveCoffeeLog(log, []);
+
+    expect(db.coffee_log_tags).toEqual([]);
+  });
+
+  it("writes no log when creating tags fails", async () => {
+    failing.add("tags.insert");
+
+    await expect(saveCoffeeLog(log, ["fruity"])).rejects.toThrow(
+      CoffeeLogWriteError,
+    );
+    expect(db.coffee_logs).toEqual([]);
+  });
+
+  it("removes the log it created when linking tags fails", async () => {
+    failing.add("coffee_log_tags.upsert");
+
+    await expect(saveCoffeeLog(log, ["fruity"])).rejects.toThrow(
+      CoffeeLogWriteError,
+    );
+    expect(db.coffee_logs).toEqual([]);
+  });
+
+  it("keeps a log from an earlier save when a retry fails to link tags", async () => {
+    await saveCoffeeLog(log, ["fruity"]);
+    failing.add("coffee_log_tags.upsert");
+
+    await expect(saveCoffeeLog(log, ["floral"])).rejects.toThrow(
+      CoffeeLogWriteError,
+    );
+    expect(db.coffee_logs).toHaveLength(1);
+  });
+
+  it("repairs a partial log on retry when cleanup failed too", async () => {
+    failing.add("coffee_log_tags.upsert").add("coffee_logs.delete");
+    await expect(saveCoffeeLog(log, ["fruity"])).rejects.toThrow(
+      CoffeeLogWriteError,
+    );
+    expect(db.coffee_logs).toHaveLength(1);
+    expect(linkedTagNames()).toEqual([]);
+
+    failing.clear();
+    await saveCoffeeLog(log, ["fruity"]);
+
+    expect(db.coffee_logs).toHaveLength(1);
+    expect(linkedTagNames()).toEqual(["fruity"]);
+  });
+});
