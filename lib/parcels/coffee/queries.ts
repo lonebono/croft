@@ -26,6 +26,9 @@ const LOGS = "coffee_logs";
 const TAGS = "tags";
 const LOG_TAGS = "coffee_log_tags";
 
+// Postgres error code for a primary key or unique constraint conflict
+const UNIQUE_VIOLATION = "23505";
+
 // ---------- beans ----------
 
 export const getOrCreateBean = async (bean: NewBean): Promise<Bean> => {
@@ -167,41 +170,80 @@ export const getFilteredCoffeeLogs = async (
   return logs;
 };
 
-export const createCoffeeLog = async (
+// Makes the log's tags exactly `tagIds`. Adds before removing, so a failure
+// in between leaves an extra tag rather than a missing one.
+const setLogTags = async (logId: string, tagIds: string[]): Promise<void> => {
+  const supabase = await createClient();
+
+  if (tagIds.length) {
+    const { error } = await supabase.from(LOG_TAGS).upsert(
+      tagIds.map((tagId) => ({ coffee_log_id: logId, tag_id: tagId })),
+      { onConflict: "coffee_log_id,tag_id", ignoreDuplicates: true },
+    );
+    if (error) throw new CoffeeLogWriteError(error.message);
+  }
+
+  let removal = supabase.from(LOG_TAGS).delete().eq("coffee_log_id", logId);
+  if (tagIds.length)
+    removal = removal.not("tag_id", "in", `(${tagIds.join(",")})`);
+  const { error } = await removal;
+  if (error) throw new CoffeeLogWriteError(error.message);
+};
+
+// Several requests, not one transaction (see SPEC: brew insert safety).
+// Safe to retry with the same log.id: the second call updates the first
+// call's row instead of adding another.
+export const saveCoffeeLog = async (
   log: NewCoffeeLog,
   tagNames: string[] = [],
 ): Promise<CoffeeLog> => {
   const supabase = await createClient();
-  const { data, error } = await supabase
+
+  // Tags first: if this fails, the only leftovers are unused tags
+  const tagIds = await getOrCreateTagIds(tagNames);
+
+  const values = {
+    bean_id: log.beanId,
+    brew_method: log.brewMethod,
+    brew_time_seconds: log.brewTimeSeconds,
+    dose_g: log.doseG,
+    output_g: log.outputG,
+    rating: log.rating,
+    acidity: log.acidity,
+    sweetness: log.sweetness,
+    body: log.body,
+    aroma: log.aroma,
+    fragrance: log.fragrance,
+    aftertaste: log.aftertaste,
+    ...(log.brewedAt ? { brewed_at: log.brewedAt } : {}),
+  };
+
+  // Insert, then update on conflict, rather than one upsert: this way we know
+  // whether this call created the row, which decides if cleanup may delete it
+  const inserted = await supabase
     .from(LOGS)
-    .insert({
-      bean_id: log.beanId,
-      brew_method: log.brewMethod,
-      brew_time_seconds: log.brewTimeSeconds,
-      dose_g: log.doseG,
-      output_g: log.outputG,
-      rating: log.rating,
-      acidity: log.acidity,
-      sweetness: log.sweetness,
-      body: log.body,
-      aroma: log.aroma,
-      fragrance: log.fragrance,
-      aftertaste: log.aftertaste,
-      ...(log.brewedAt ? { brewed_at: log.brewedAt } : {}),
-    })
+    .insert({ id: log.id, ...values })
     .select("*")
     .single();
+  const alreadyExists = inserted.error?.code === UNIQUE_VIOLATION;
 
+  const { data, error } = alreadyExists
+    ? await supabase
+        .from(LOGS)
+        .update(values)
+        .eq("id", log.id)
+        .select("*")
+        .single()
+    : inserted;
   if (error) throw new CoffeeLogWriteError(error.message);
 
-  const tagIds = await getOrCreateTagIds(tagNames);
-  if (tagIds.length) {
-    const { error: linkError } = await supabase
-      .from(LOG_TAGS)
-      .insert(
-        tagIds.map((tagId) => ({ coffee_log_id: data.id, tag_id: tagId })),
-      );
-    if (linkError) throw new CoffeeLogWriteError(linkError.message);
+  try {
+    await setLogTags(log.id, tagIds);
+  } catch (err) {
+    // Best effort, result ignored: if this fails too, a retry repairs the row.
+    // Links go with the log (on delete cascade).
+    if (!alreadyExists) await supabase.from(LOGS).delete().eq("id", log.id);
+    throw err;
   }
 
   return { ...mapLogRow(data), tagIds };
