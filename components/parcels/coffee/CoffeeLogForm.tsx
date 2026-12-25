@@ -1,6 +1,7 @@
 // components/parcels/coffee/CoffeeLogForm.tsx
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { TickRow } from "./TickRow";
 import { BeanCombobox } from "./BeanCombobox";
@@ -25,6 +26,8 @@ type CoffeeLogFormProps = {
 };
 
 export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
+  const router = useRouter();
+
   // The log's primary key. Kept until a save succeeds, so retrying after a
   // failure updates the same row instead of adding a second brew
   const [logId, setLogId] = useState(() => crypto.randomUUID());
@@ -110,17 +113,15 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
       } catch {
         // Connection dropped or the server crashed. Uncaught, this would hit
         // the error boundary and unmount the form with everything typed in it
-        setError("Couldn't confirm the save. Try again, it won't log twice.");
+        setError("couldn't confirm the save. try again, it won't log twice.");
         return;
       }
       if (!result.ok) {
-        setError(result.error ?? "Failed to log brew");
+        setError(result.error ?? "failed to log brew");
         return;
       }
 
       setLogId(crypto.randomUUID());
-      // beans/tags props refresh on their own: the action's revalidatePath
-      // re-renders the page on the server and streams new props down
       setBean(null);
       setBrewTimeSeconds("");
       setDoseG("");
@@ -133,15 +134,23 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
       setFragrance(null);
       setAftertaste(null);
       setTagNames([]);
+
+      // Here rather than redirect() in the action: redirect works by throwing,
+      // which the action's catch and the one above are in the way of
+      router.push("/coffee");
     });
   };
 
   return (
-    <div className="mx-auto max-w-md space-y-4 py-8">
-      <h1 className="font-serif text-lg text-[var(--text-base)]">New Brew</h1>
+    <div className="mx-auto max-w-md space-y-4 px-6 py-8 md:px-0">
+      <h1 className="font-serif text-lg text-[var(--text-primary)]">
+        New brew
+      </h1>
 
       <div className="border-t border-[var(--divider)] pt-4">
+        {/* logId changes after a save, so the key clears the typed text */}
         <BeanCombobox
+          key={logId}
           beans={beans}
           onSelect={(picked) =>
             setBean(picked ? { kind: "existing", id: picked.id } : null)
@@ -154,10 +163,10 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
           <div className="mt-3 space-y-3 border-l-2 border-[var(--accent)] pl-3">
             <input
               type="text"
-              placeholder="Roaster"
+              placeholder="roaster"
               value={bean.roaster}
               onChange={(e) => setBean({ ...bean, roaster: e.target.value })}
-              className="w-full border-0 border-b border-[var(--divider)] bg-transparent py-1 text-sm text-[var(--text-base)] outline-none focus:border-[var(--accent)]"
+              className="w-full border-0 border-b border-[var(--divider)] bg-transparent py-1 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
             />
 
             <ChoiceGroup
@@ -183,19 +192,19 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
         />
 
         <NumberStepper
-          placeholder="Brew time (s, optional)"
+          placeholder="brew time (s, optional)"
           value={brewTimeSeconds}
           onChange={setBrewTimeSeconds}
           step={5}
         />
         <NumberStepper
-          placeholder="Dose (g)"
+          placeholder="dose (g)"
           value={doseG}
           onChange={setDoseG}
           step={0.5}
         />
         <NumberStepper
-          placeholder="Output (g)"
+          placeholder="output (g)"
           value={outputG}
           onChange={setOutputG}
           step={0.5}
@@ -203,14 +212,14 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
       </div>
 
       <div className="border-t border-[var(--divider)] pt-4">
-        <TickRow label="Rating" value={rating} onChange={setRating} />
-        <TickRow label="Acidity" value={acidity} onChange={setAcidity} />
-        <TickRow label="Sweetness" value={sweetness} onChange={setSweetness} />
-        <TickRow label="Body" value={body} onChange={setBody} />
-        <TickRow label="Aroma" value={aroma} onChange={setAroma} />
-        <TickRow label="Fragrance" value={fragrance} onChange={setFragrance} />
+        <TickRow label="rating" value={rating} onChange={setRating} />
+        <TickRow label="acidity" value={acidity} onChange={setAcidity} />
+        <TickRow label="sweetness" value={sweetness} onChange={setSweetness} />
+        <TickRow label="body" value={body} onChange={setBody} />
+        <TickRow label="aroma" value={aroma} onChange={setAroma} />
+        <TickRow label="fragrance" value={fragrance} onChange={setFragrance} />
         <TickRow
-          label="Aftertaste"
+          label="aftertaste"
           value={aftertaste}
           onChange={setAftertaste}
         />
@@ -226,9 +235,9 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
         type="button"
         onClick={handleSubmit}
         disabled={!canSubmit}
-        className="w-full border border-[var(--divider)] py-2 text-sm text-[var(--text-base)] disabled:opacity-40 enabled:hover:border-[var(--accent)]"
+        className="w-full border border-[var(--divider)] py-2 text-sm text-[var(--text-primary)] disabled:opacity-40 enabled:hover:border-[var(--accent)]"
       >
-        Log brew
+        log brew
       </button>
     </div>
   );

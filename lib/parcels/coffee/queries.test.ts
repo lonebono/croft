@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CoffeeLogWriteError } from "./errors";
-import { saveCoffeeLog } from "./queries";
+import { getRecentCoffeeLogs, saveCoffeeLog } from "./queries";
 import type { NewCoffeeLog } from "./types";
 
 // ---------- in-memory Supabase ----------
-// Covers only the calls saveCoffeeLog makes. It checks our sequencing, not
+// Covers only the calls the functions under test make. It checks our sequencing, not
 // Postgres itself: RLS and real constraints still need a real save.
 
 type Row = Record<string, unknown>;
@@ -30,6 +30,8 @@ class FakeQuery {
   private ignoreDuplicates = false;
   private filters: ((row: Row) => boolean)[] = [];
   private isSingle = false;
+  private orderBy: string | null = null;
+  private maxRows = Infinity;
 
   constructor(private table: string) {}
 
@@ -73,6 +75,15 @@ class FakeQuery {
     this.isSingle = true;
     return this;
   }
+  // descending only: the one direction the queries here use
+  order(column: string) {
+    this.orderBy = column;
+    return this;
+  }
+  limit(count: number) {
+    this.maxRows = count;
+    return this;
+  }
 
   // `await` calls this, like it does on a real Supabase query
   then(resolve: (value: Result) => void) {
@@ -107,6 +118,12 @@ class FakeQuery {
       db[this.table] = db[this.table].filter((row) => !matches(row));
     } else {
       result = db[this.table].filter(matches);
+      const column = this.orderBy;
+      if (column)
+        result.sort((a, b) =>
+          String(b[column]).localeCompare(String(a[column])),
+        );
+      result = result.slice(0, this.maxRows);
     }
 
     return { data: this.isSingle ? result[0] : result, error: null };
@@ -139,6 +156,32 @@ const linkedTagNames = () =>
   db.coffee_log_tags.map(
     (link) => db.tags.find((tag) => tag.id === link.tag_id)?.name,
   );
+
+describe("getRecentCoffeeLogs", () => {
+  beforeEach(() => {
+    failing.clear();
+    const row = (id: string, day: string) => ({
+      id,
+      brewed_at: `2026-12-${day}T00:00:00Z`,
+      ratio: 2,
+    });
+    Object.assign(db, {
+      coffee_logs: [row("old", "01"), row("new", "03"), row("mid", "02")],
+    });
+  });
+
+  it("returns the newest brews and says there are more", async () => {
+    const { logs, hasMore } = await getRecentCoffeeLogs(2);
+    expect(logs.map((l) => l.id)).toEqual(["new", "mid"]);
+    expect(hasMore).toBe(true);
+  });
+
+  it("says there are no more when the limit fits exactly", async () => {
+    const { logs, hasMore } = await getRecentCoffeeLogs(3);
+    expect(logs).toHaveLength(3);
+    expect(hasMore).toBe(false);
+  });
+});
 
 describe("saveCoffeeLog", () => {
   beforeEach(() => {

@@ -87,6 +87,14 @@ export const getBeanAggregate = async (
   return data ? mapAggregateRow(data) : null;
 };
 
+// Every bean's averages in one query. Beans with no brews have no row.
+export const getAllBeanAggregates = async (): Promise<BeanAggregate[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("bean_aggregates").select("*");
+  if (error) throw new BeanReadError(error.message);
+  return (data ?? []).map(mapAggregateRow);
+};
+
 // ---------- tags ----------
 
 const getOrCreateTagIds = async (tagNames: string[]): Promise<string[]> => {
@@ -131,6 +139,26 @@ export const getLatestCoffeeLog = async (): Promise<CoffeeLog> => {
   if (!data) throw new CoffeeLogNotFoundError();
 
   return mapLogRow(data);
+};
+
+// Newest first. Asks for one row more than `limit`: if it comes back, there
+// are older brews, without needing a separate count query.
+// Not a limit on getFilteredCoffeeLogs: its tag filter runs after the fetch,
+// so a limited fetch could drop matching brews.
+export const getRecentCoffeeLogs = async (
+  limit: number,
+): Promise<{ logs: CoffeeLog[]; hasMore: boolean }> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from(LOGS)
+    .select("*, coffee_log_tags(tag_id)")
+    .order("brewed_at", { ascending: false })
+    .limit(limit + 1);
+
+  if (error) throw new CoffeeLogReadError(error.message);
+
+  const logs = (data ?? []).map(mapLogRow);
+  return { logs: logs.slice(0, limit), hasMore: logs.length > limit };
 };
 
 export const getFilteredCoffeeLogs = async (

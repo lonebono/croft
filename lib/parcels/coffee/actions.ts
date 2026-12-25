@@ -37,7 +37,8 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
     throw err;
   }
 
-  // Re-runs the /coffee Server Component so a new bean or tag shows up
+  // The list shows the new brew; the form offers its new bean and tags
   revalidatePath("/coffee");
+  revalidatePath("/coffee/new");
   return { ok: true, error: null };
 };

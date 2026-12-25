@@ -107,10 +107,10 @@ describe("newBrewSchema", () => {
     expect(errorFor(withoutRating)).not.toBeNull();
   });
 
-  it("trims and dedupes tags", () => {
+  it("trims, lowercases and dedupes tags", () => {
     const result = newBrewSchema.parse({
       ...valid,
-      tagNames: ["fruity", " fruity ", "floral"],
+      tagNames: ["Fruity", " fruity ", "floral"],
     });
     expect(result.tagNames).toEqual(["fruity", "floral"]);
   });

@@ -30,13 +30,13 @@ export const NumberStepper = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="flex-1 border-0 bg-transparent py-1 text-sm text-[var(--text-base)] outline-none"
+        className="flex-1 border-0 bg-transparent py-1 text-sm text-[var(--text-primary)] outline-none"
       />
       <div className="flex flex-col">
         <button
           type="button"
           onClick={() => adjust(step)}
-          aria-label="Increment"
+          aria-label="increment"
           className="text-[var(--text-muted)] hover:text-[var(--accent)]"
         >
           <ChevronUp size={12} strokeWidth={2} />
@@ -44,7 +44,7 @@ export const NumberStepper = ({
         <button
           type="button"
           onClick={() => adjust(-step)}
-          aria-label="Decrement"
+          aria-label="decrement"
           className="text-[var(--text-muted)] hover:text-[var(--accent)]"
         >
           <ChevronDown size={12} strokeWidth={2} />
