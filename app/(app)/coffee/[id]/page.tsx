@@ -4,6 +4,7 @@ import { CoffeeLogForm } from "@/components/parcels/coffee/CoffeeLogForm";
 import { BeanNotFoundError } from "@/lib/parcels/coffee/errors";
 import { formatBrewedAt } from "@/lib/parcels/coffee/format";
 import {
+  getAllBeanAggregates,
   getAllBeans,
   getAllTags,
   getCoffeeLog,
@@ -16,10 +17,12 @@ export default async function BrewPage({ params }: BrewPageProps) {
   const { id } = await params;
   if (!logIdSchema.safeParse(id).success) notFound();
 
-  const [log, beans, tags] = await Promise.all([
+  const [log, beans, tags, aggregates] = await Promise.all([
     getCoffeeLog(id),
     getAllBeans(),
     getAllTags(),
+    // every bean's: the form can switch the brew to another bean
+    getAllBeanAggregates(),
   ]);
   if (!log) notFound();
 
@@ -41,6 +44,7 @@ export default async function BrewPage({ params }: BrewPageProps) {
         beanName: bean.name,
         brewedAtText: formatBrewedAt(log.brewedAt),
         tagNames,
+        aggregates,
       }}
     />
   );

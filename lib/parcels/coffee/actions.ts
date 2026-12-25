@@ -62,6 +62,8 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
   // The list shows the new brew; the form offers its new bean and tags
   revalidatePath("/coffee");
   revalidatePath("/coffee/new");
+  // every brew page: each shows its bean's average
+  revalidatePath("/coffee/[id]", "page");
   return { ok: true, error: null };
 };
 
@@ -86,7 +88,7 @@ export const updateBrew = async (
 
   revalidatePath("/coffee");
   revalidatePath("/coffee/new");
-  revalidatePath(`/coffee/${log.id}`);
+  revalidatePath("/coffee/[id]", "page");
   return { ok: true, error: null };
 };
 
@@ -133,7 +135,8 @@ export const deleteBrew = async (id: string): Promise<DeleteResult> => {
   }
 
   revalidatePath("/coffee");
-  // a bean page shows its brew count
+  // the bean's average on its other brews' pages, and its brew count
+  revalidatePath("/coffee/[id]", "page");
   revalidatePath("/coffee/beans/[id]", "page");
   redirect("/coffee", RedirectType.replace);
 };

@@ -7,12 +7,14 @@ import { useState, useTransition } from "react";
 import { TickRow } from "./TickRow";
 import { BeanCombobox } from "./BeanCombobox";
 import { BeanFields } from "./BeanFields";
+import { BrewComparison } from "./BrewComparison";
 import { TagInput } from "./TagInput";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { DeleteControl } from "./DeleteControl";
 import { NumberStepper } from "./NumberStepper";
 import {
   Bean,
+  BeanAggregate,
   BrewMethod,
   CoffeeLog,
   Tag,
@@ -35,6 +37,8 @@ export type EditableBrew = {
   // already formatted by the server: the browser could format it differently
   brewedAtText: string;
   tagNames: string[];
+  // every bean's average, so the chart can follow a change of bean
+  aggregates: BeanAggregate[];
 };
 
 type CoffeeLogFormProps = {
@@ -200,8 +204,19 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
     });
   };
 
+  const aggregate =
+    bean?.kind === "existing"
+      ? brew?.aggregates.find((a) => a.beanId === bean.id)
+      : undefined;
+
   return (
-    <div className="mx-auto max-w-md space-y-4 px-6 py-8 md:px-0">
+    <div
+      className={`mx-auto grid max-w-md grid-cols-1 gap-4 px-6 py-8 md:px-0 ${
+        brew
+          ? "lg:max-w-none lg:grid-cols-[28rem_24rem] lg:grid-rows-[auto_1fr] lg:justify-center lg:gap-x-16"
+          : ""
+      }`}
+    >
       <div>
         <h1 className="font-serif text-lg text-[var(--text-primary)]">
           {brew ? "Edit brew" : "New brew"}
@@ -213,100 +228,132 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
         )}
       </div>
 
-      <div className="border-t border-[var(--divider)] pt-4">
-        {/* logId changes after a save, so the key clears the typed text */}
-        <BeanCombobox
-          key={logId}
-          beans={beans}
-          initialQuery={brew?.beanName}
-          onSelect={(picked) =>
-            setBean(picked ? { kind: "existing", id: picked.id } : null)
-          }
-          onCreateNew={(draft) => setBean({ kind: "new", ...draft })}
-        />
+      {/* between title and fields on phones, in the second column on desktop */}
+      {brew && (
+        <div className="border-t border-[var(--divider)] pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:pt-0">
+          <BrewComparison
+            scores={{
+              acidity,
+              sweetness,
+              body,
+              aroma,
+              fragrance,
+              aftertaste,
+            }}
+            rating={rating}
+            aggregate={aggregate}
+          />
+        </div>
+      )}
 
-        {/* the kind check narrows `bean`, so roaster etc. type-check below */}
-        {bean?.kind === "new" && (
-          <div className="mt-3 space-y-3 border-l-2 border-[var(--accent)] pl-3">
-            <BeanFields
-              value={bean}
-              onChange={(change) => setBean({ ...bean, ...change })}
-            />
-          </div>
+      <div className="space-y-4">
+        <div className="border-t border-[var(--divider)] pt-4">
+          {/* logId changes after a save, so the key clears the typed text */}
+          <BeanCombobox
+            key={logId}
+            beans={beans}
+            initialQuery={brew?.beanName}
+            onSelect={(picked) =>
+              setBean(picked ? { kind: "existing", id: picked.id } : null)
+            }
+            onCreateNew={(draft) => setBean({ kind: "new", ...draft })}
+          />
+
+          {/* the kind check narrows `bean`, so roaster etc. type-check below */}
+          {bean?.kind === "new" && (
+            <div className="mt-3 space-y-3 border-l-2 border-[var(--accent)] pl-3">
+              <BeanFields
+                value={bean}
+                onChange={(change) => setBean({ ...bean, ...change })}
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3 border-t border-[var(--divider)] pt-4">
+          <ChoiceGroup
+            options={BREW_METHODS}
+            value={brewMethod}
+            onChange={setBrewMethod}
+          />
+
+          <NumberStepper
+            placeholder="brew time (s, optional)"
+            value={brewTimeSeconds}
+            onChange={setBrewTimeSeconds}
+            step={5}
+          />
+          <NumberStepper
+            placeholder="dose (g)"
+            value={doseG}
+            onChange={setDoseG}
+            step={0.5}
+          />
+          <NumberStepper
+            placeholder="output (g)"
+            value={outputG}
+            onChange={setOutputG}
+            step={0.5}
+          />
+        </div>
+
+        <div className="border-t border-[var(--divider)] pt-4">
+          <TickRow label="rating" value={rating} onChange={setRating} />
+          <TickRow label="acidity" value={acidity} onChange={setAcidity} />
+          <TickRow
+            label="sweetness"
+            value={sweetness}
+            onChange={setSweetness}
+          />
+          <TickRow label="body" value={body} onChange={setBody} />
+          <TickRow label="aroma" value={aroma} onChange={setAroma} />
+          <TickRow
+            label="fragrance"
+            value={fragrance}
+            onChange={setFragrance}
+          />
+          <TickRow
+            label="aftertaste"
+            value={aftertaste}
+            onChange={setAftertaste}
+          />
+        </div>
+
+        <div className="border-t border-[var(--divider)] pt-4">
+          <TagInput
+            tags={tagNames}
+            onChange={setTagNames}
+            existingTags={tags}
+          />
+        </div>
+
+        {error && <p className="text-sm text-[var(--highlight)]">{error}</p>}
+
+        <button
+          type="button"
+          onClick={handleSubmit}
+          disabled={!canSubmit}
+          className="w-full border border-[var(--divider)] py-2 text-sm text-[var(--text-primary)] disabled:opacity-40 enabled:hover:border-[var(--accent)]"
+        >
+          {brew ? "save changes" : "log brew"}
+        </button>
+
+        <Link
+          href="/coffee"
+          className="block w-full py-2 text-center text-sm text-[var(--text-muted)] hover:text-[var(--accent)]"
+        >
+          cancel
+        </Link>
+
+        {brew && (
+          <DeleteControl
+            label="delete brew"
+            question="delete this brew for good?"
+            disabled={isPending}
+            onDelete={handleDelete}
+          />
         )}
       </div>
-
-      <div className="space-y-3 border-t border-[var(--divider)] pt-4">
-        <ChoiceGroup
-          options={BREW_METHODS}
-          value={brewMethod}
-          onChange={setBrewMethod}
-        />
-
-        <NumberStepper
-          placeholder="brew time (s, optional)"
-          value={brewTimeSeconds}
-          onChange={setBrewTimeSeconds}
-          step={5}
-        />
-        <NumberStepper
-          placeholder="dose (g)"
-          value={doseG}
-          onChange={setDoseG}
-          step={0.5}
-        />
-        <NumberStepper
-          placeholder="output (g)"
-          value={outputG}
-          onChange={setOutputG}
-          step={0.5}
-        />
-      </div>
-
-      <div className="border-t border-[var(--divider)] pt-4">
-        <TickRow label="rating" value={rating} onChange={setRating} />
-        <TickRow label="acidity" value={acidity} onChange={setAcidity} />
-        <TickRow label="sweetness" value={sweetness} onChange={setSweetness} />
-        <TickRow label="body" value={body} onChange={setBody} />
-        <TickRow label="aroma" value={aroma} onChange={setAroma} />
-        <TickRow label="fragrance" value={fragrance} onChange={setFragrance} />
-        <TickRow
-          label="aftertaste"
-          value={aftertaste}
-          onChange={setAftertaste}
-        />
-      </div>
-
-      <div className="border-t border-[var(--divider)] pt-4">
-        <TagInput tags={tagNames} onChange={setTagNames} existingTags={tags} />
-      </div>
-
-      {error && <p className="text-sm text-[var(--highlight)]">{error}</p>}
-
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={!canSubmit}
-        className="w-full border border-[var(--divider)] py-2 text-sm text-[var(--text-primary)] disabled:opacity-40 enabled:hover:border-[var(--accent)]"
-      >
-        {brew ? "save changes" : "log brew"}
-      </button>
-
-      <Link
-        href="/coffee"
-        className="block w-full py-2 text-center text-sm text-[var(--text-muted)] hover:text-[var(--accent)]"
-      >
-        cancel
-      </Link>
-
-      {brew && (
-        <DeleteControl
-          label="delete brew"
-          question="delete this brew for good?"
-          disabled={isPending}
-          onDelete={handleDelete}
-        />
-      )}
     </div>
   );
 };
