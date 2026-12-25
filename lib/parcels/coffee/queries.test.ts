@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CoffeeLogWriteError } from "./errors";
-import { getRecentCoffeeLogs, saveCoffeeLog } from "./queries";
+import { CoffeeLogNotFoundError, CoffeeLogWriteError } from "./errors";
+import {
+  getCoffeeLog,
+  getRecentCoffeeLogs,
+  saveCoffeeLog,
+  updateCoffeeLog,
+} from "./queries";
 import type { NewCoffeeLog } from "./types";
 
 // ---------- in-memory Supabase ----------
@@ -75,6 +80,9 @@ class FakeQuery {
     this.isSingle = true;
     return this;
   }
+  maybeSingle() {
+    return this.single();
+  }
   // descending only: the one direction the queries here use
   order(column: string) {
     this.orderBy = column;
@@ -126,7 +134,7 @@ class FakeQuery {
       result = result.slice(0, this.maxRows);
     }
 
-    return { data: this.isSingle ? result[0] : result, error: null };
+    return { data: this.isSingle ? (result[0] ?? null) : result, error: null };
   }
 }
 
@@ -253,5 +261,56 @@ describe("saveCoffeeLog", () => {
 
     expect(db.coffee_logs).toHaveLength(1);
     expect(linkedTagNames()).toEqual(["fruity"]);
+  });
+});
+
+describe("updateCoffeeLog", () => {
+  beforeEach(async () => {
+    failing.clear();
+    Object.assign(db, { coffee_logs: [], tags: [], coffee_log_tags: [] });
+    await saveCoffeeLog(log, ["fruity", "floral"]);
+  });
+
+  it("changes the values and the tags", async () => {
+    await updateCoffeeLog({ ...log, beanId: "bean-2", rating: 5 }, [
+      "floral",
+      "nutty",
+    ]);
+
+    expect(db.coffee_logs).toHaveLength(1);
+    expect(db.coffee_logs[0]).toMatchObject({ bean_id: "bean-2", rating: 5 });
+    expect(linkedTagNames()).toEqual(["floral", "nutty"]);
+  });
+
+  it("does not bring back a deleted brew", async () => {
+    db.coffee_logs = [];
+
+    await expect(updateCoffeeLog(log, ["fruity"])).rejects.toThrow(
+      CoffeeLogNotFoundError,
+    );
+    expect(db.coffee_logs).toEqual([]);
+  });
+
+  it("keeps the brew when linking tags fails, and a retry repairs it", async () => {
+    failing.add("coffee_log_tags.upsert");
+    await expect(updateCoffeeLog(log, ["nutty"])).rejects.toThrow(
+      CoffeeLogWriteError,
+    );
+    expect(db.coffee_logs).toHaveLength(1);
+
+    failing.clear();
+    await updateCoffeeLog(log, ["nutty"]);
+    expect(linkedTagNames()).toEqual(["nutty"]);
+  });
+});
+
+describe("getCoffeeLog", () => {
+  it("returns the brew, or null when there is none", async () => {
+    failing.clear();
+    Object.assign(db, { coffee_logs: [], tags: [], coffee_log_tags: [] });
+    await saveCoffeeLog(log);
+
+    expect(await getCoffeeLog("log-1")).toMatchObject({ id: "log-1" });
+    expect(await getCoffeeLog("log-2")).toBeNull();
   });
 });

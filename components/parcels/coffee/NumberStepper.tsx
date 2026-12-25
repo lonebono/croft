@@ -30,8 +30,13 @@ export const NumberStepper = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="flex-1 border-0 bg-transparent py-1 text-sm text-[var(--text-primary)] outline-none"
+        aria-label={placeholder}
+        className="min-w-0 flex-1 border-0 bg-transparent py-1 text-sm text-[var(--text-primary)] outline-none"
       />
+      {/* the placeholder disappears once there is a value */}
+      {value && (
+        <span className="text-xs text-[var(--text-muted)]">{placeholder}</span>
+      )}
       <div className="flex flex-col">
         <button
           type="button"

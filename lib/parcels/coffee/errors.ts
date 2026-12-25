@@ -12,14 +12,14 @@ export class CoffeeLogNotFoundError extends AppError {
 
 export class CoffeeLogReadError extends AppError {
   constructor(cause: string) {
-    super(`failed toread coffee logs: ${cause}`, "COFFEE_LOG_READ");
+    super(`failed to read coffee logs: ${cause}`, "COFFEE_LOG_READ");
     this.name = "CoffeeLogReadError";
   }
 }
 
 export class CoffeeLogWriteError extends AppError {
   constructor(cause: string) {
-    super(`failed towrite coffee log: ${cause}`, "COFFEE_LOG_WRITE");
+    super(`failed to write coffee log: ${cause}`, "COFFEE_LOG_WRITE");
     this.name = "CoffeeLogWriteError";
   }
 }
@@ -33,14 +33,14 @@ export class BeanNotFoundError extends AppError {
 
 export class BeanReadError extends AppError {
   constructor(cause: string) {
-    super(`failed toread beans: ${cause}`, "BEAN_READ");
+    super(`failed to read beans: ${cause}`, "BEAN_READ");
     this.name = "BeanReadError";
   }
 }
 
 export class BeanWriteError extends AppError {
   constructor(cause: string) {
-    super(`failed towrite bean: ${cause}`, "BEAN_WRITE");
+    super(`failed to write bean: ${cause}`, "BEAN_WRITE");
     this.name = "BeanWriteError";
   }
 }

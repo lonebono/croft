@@ -1,4 +1,5 @@
 // components/parcels/coffee/BrewHistory.tsx
+import Link from "next/link";
 import { formatBrewedAt, pickTags } from "@/lib/parcels/coffee/format";
 import type { Bean, CoffeeLog, Tag } from "@/lib/parcels/coffee/types";
 import { Dot } from "./Dot";
@@ -40,38 +41,40 @@ export const BrewHistory = ({
             );
 
             return (
-              <li
-                key={log.id}
-                className="border-t border-[var(--divider)] py-3 text-xs text-[var(--text-muted)]"
-              >
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="min-w-0 break-words text-sm text-[var(--text-primary)]">
-                    {beanNames.get(log.beanId) ?? "unknown bean"}
-                  </span>
-                  <span className="shrink-0">
-                    {log.brewMethod}
-                    <Dot />
-                    <span className="text-[var(--highlight)]">
-                      {log.rating}/5
+              <li key={log.id}>
+                <Link
+                  href={`/coffee/${log.id}`}
+                  className="block border-t border-[var(--divider)] py-3 text-xs text-[var(--text-muted)] hover:border-[var(--accent)] hover:bg-[var(--bg-raised)]"
+                >
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="min-w-0 break-words text-sm text-[var(--text-primary)]">
+                      {beanNames.get(log.beanId) ?? "unknown bean"}
                     </span>
-                  </span>
-                </div>
-                <p className="mt-1">
-                  {formatBrewedAt(log.brewedAt)}
-                  <Dot />
-                  {log.doseG}g / {log.outputG}g
-                  <Dot />
-                  1:{log.ratio.toFixed(1)}
-                </p>
-                {shown.length > 0 && (
-                  <p className="mt-1 flex text-[var(--accent)]">
-                    {/* separate spans: long tags get cut off, the count never */}
-                    <span className="truncate">{shown.join(", ")}</span>
-                    {hiddenCount > 0 && (
-                      <span className="shrink-0">, +{hiddenCount}</span>
-                    )}
+                    <span className="shrink-0">
+                      {log.brewMethod}
+                      <Dot />
+                      <span className="text-[var(--highlight)]">
+                        {log.rating}/5
+                      </span>
+                    </span>
+                  </div>
+                  <p className="mt-1">
+                    {formatBrewedAt(log.brewedAt)}
+                    <Dot />
+                    {log.doseG}g / {log.outputG}g
+                    <Dot />
+                    1:{log.ratio.toFixed(1)}
                   </p>
-                )}
+                  {shown.length > 0 && (
+                    <p className="mt-1 flex text-[var(--accent)]">
+                      {/* separate spans: long tags get cut off, the count never */}
+                      <span className="truncate">{shown.join(", ")}</span>
+                      {hiddenCount > 0 && (
+                        <span className="shrink-0">, +{hiddenCount}</span>
+                      )}
+                    </p>
+                  )}
+                </Link>
               </li>
             );
           })}

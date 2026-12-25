@@ -1,0 +1,47 @@
+// app/(app)/coffee/[id]/page.tsx
+import { notFound } from "next/navigation";
+import { CoffeeLogForm } from "@/components/parcels/coffee/CoffeeLogForm";
+import { BeanNotFoundError } from "@/lib/parcels/coffee/errors";
+import { formatBrewedAt } from "@/lib/parcels/coffee/format";
+import {
+  getAllBeans,
+  getAllTags,
+  getCoffeeLog,
+} from "@/lib/parcels/coffee/queries";
+import { logIdSchema } from "@/lib/parcels/coffee/schemas";
+
+type BrewPageProps = { params: Promise<{ id: string }> };
+
+export default async function BrewPage({ params }: BrewPageProps) {
+  const { id } = await params;
+  if (!logIdSchema.safeParse(id).success) notFound();
+
+  const [log, beans, tags] = await Promise.all([
+    getCoffeeLog(id),
+    getAllBeans(),
+    getAllTags(),
+  ]);
+  if (!log) notFound();
+
+  // The foreign key guarantees the bean exists
+  const bean = beans.find((b) => b.id === log.beanId);
+  if (!bean) throw new BeanNotFoundError(log.beanId);
+
+  // tags come sorted by name, so these are too
+  const tagNames = tags
+    .filter((tag) => log.tagIds.includes(tag.id))
+    .map((tag) => tag.name);
+
+  return (
+    <CoffeeLogForm
+      beans={beans}
+      tags={tags}
+      brew={{
+        log,
+        beanName: bean.name,
+        brewedAtText: formatBrewedAt(log.brewedAt),
+        tagNames,
+      }}
+    />
+  );
+}

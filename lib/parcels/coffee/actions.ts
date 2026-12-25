@@ -2,10 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { AppError } from "@/lib/errors";
-import { getOrCreateBean, saveCoffeeLog } from "./queries";
-import { newBrewSchema, type NewBrewInput } from "./schemas";
+import { getOrCreateBean, saveCoffeeLog, updateCoffeeLog } from "./queries";
+import { newBrewSchema, type NewBrew, type NewBrewInput } from "./schemas";
 
 export type LogBrewResult = { ok: boolean; error: string | null };
+
+// Not exported: every export of a "use server" file is a public endpoint
+const resolveBeanId = async (bean: NewBrew["bean"]): Promise<string> => {
+  if (bean.kind === "existing") return bean.id;
+  const { id } = await getOrCreateBean({
+    name: bean.name,
+    roaster: bean.roaster,
+    originType: bean.originType,
+    roastProfile: bean.roastProfile,
+  });
+  return id;
+};
 
 // The `input` type checks the form at compile time only. A Server Action is a
 // public POST endpoint, so anything can arrive here: safeParse is the real gate.
@@ -17,18 +29,7 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
   const { bean, tagNames, ...log } = parsed.data;
 
   try {
-    const beanId =
-      bean.kind === "existing"
-        ? bean.id
-        : (
-            await getOrCreateBean({
-              name: bean.name,
-              roaster: bean.roaster,
-              originType: bean.originType,
-              roastProfile: bean.roastProfile,
-            })
-          ).id;
-
+    const beanId = await resolveBeanId(bean);
     await saveCoffeeLog({ ...log, beanId }, tagNames);
   } catch (err) {
     // Expected failures (DB rejected the write, network) become form errors;
@@ -40,5 +41,29 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
   // The list shows the new brew; the form offers its new bean and tags
   revalidatePath("/coffee");
   revalidatePath("/coffee/new");
+  return { ok: true, error: null };
+};
+
+// Same input as logBrew; here `id` is the brew being edited
+export const updateBrew = async (
+  input: NewBrewInput,
+): Promise<LogBrewResult> => {
+  const parsed = newBrewSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message };
+  }
+  const { bean, tagNames, ...log } = parsed.data;
+
+  try {
+    const beanId = await resolveBeanId(bean);
+    await updateCoffeeLog({ ...log, beanId }, tagNames);
+  } catch (err) {
+    if (err instanceof AppError) return { ok: false, error: err.message };
+    throw err;
+  }
+
+  revalidatePath("/coffee");
+  revalidatePath("/coffee/new");
+  revalidatePath(`/coffee/${log.id}`);
   return { ok: true, error: null };
 };
