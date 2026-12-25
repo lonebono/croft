@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BeanDeletedError,
   BeanExistsError,
+  BeanInUseError,
   BeanNotFoundError,
+  BeanWriteError,
   CoffeeLogNotFoundError,
   CoffeeLogWriteError,
 } from "./errors";
 import {
+  deleteBean,
+  deleteCoffeeLog,
   getBean,
   getCoffeeLog,
   getRecentCoffeeLogs,
@@ -113,6 +118,12 @@ class FakeQuery {
     const matches = (row: Row) => this.filters.every((f) => f(row));
     let result: Row[];
 
+    const hasMissingBean =
+      this.table === "coffee_logs" &&
+      this.rows.some((row) => !db.beans.some((b) => b.id === row.bean_id));
+    if (hasMissingBean)
+      return { data: null, error: { code: "23503", message: "no bean" } };
+
     if (this.op === "insert" || this.op === "upsert") {
       result = [];
       for (const row of this.rows) {
@@ -141,6 +152,13 @@ class FakeQuery {
       }
     } else if (this.op === "delete") {
       result = db[this.table].filter(matches);
+      const isReferenced =
+        this.table === "beans" &&
+        result.some((bean) =>
+          db.coffee_logs.some((log) => log.bean_id === bean.id),
+        );
+      if (isReferenced)
+        return { data: null, error: { code: "23503", message: "referenced" } };
       db[this.table] = db[this.table].filter((row) => !matches(row));
     } else {
       result = db[this.table].filter(matches);
@@ -212,7 +230,12 @@ describe("getRecentCoffeeLogs", () => {
 describe("saveCoffeeLog", () => {
   beforeEach(() => {
     failing.clear();
-    Object.assign(db, { coffee_logs: [], tags: [], coffee_log_tags: [] });
+    Object.assign(db, {
+      beans: [{ id: "bean-1" }, { id: "bean-2" }],
+      coffee_logs: [],
+      tags: [],
+      coffee_log_tags: [],
+    });
   });
 
   it("saves the log with its tags", async () => {
@@ -236,6 +259,13 @@ describe("saveCoffeeLog", () => {
     await saveCoffeeLog(log, []);
 
     expect(db.coffee_log_tags).toEqual([]);
+  });
+
+  it("says so when the picked bean was deleted", async () => {
+    await expect(saveCoffeeLog({ ...log, beanId: "gone" })).rejects.toThrow(
+      BeanDeletedError,
+    );
+    expect(db.coffee_logs).toEqual([]);
   });
 
   it("writes no log when creating tags fails", async () => {
@@ -285,7 +315,12 @@ describe("saveCoffeeLog", () => {
 describe("updateCoffeeLog", () => {
   beforeEach(async () => {
     failing.clear();
-    Object.assign(db, { coffee_logs: [], tags: [], coffee_log_tags: [] });
+    Object.assign(db, {
+      beans: [{ id: "bean-1" }, { id: "bean-2" }],
+      coffee_logs: [],
+      tags: [],
+      coffee_log_tags: [],
+    });
     await saveCoffeeLog(log, ["fruity", "floral"]);
   });
 
@@ -298,6 +333,14 @@ describe("updateCoffeeLog", () => {
     expect(db.coffee_logs).toHaveLength(1);
     expect(db.coffee_logs[0]).toMatchObject({ bean_id: "bean-2", rating: 5 });
     expect(linkedTagNames()).toEqual(["floral", "nutty"]);
+  });
+
+  it("says so when the picked bean was deleted, and keeps the brew", async () => {
+    await expect(
+      updateCoffeeLog({ ...log, beanId: "gone" }, ["fruity"]),
+    ).rejects.toThrow(BeanDeletedError);
+    expect(db.coffee_logs[0]).toMatchObject({ bean_id: "bean-1" });
+    expect(linkedTagNames()).toEqual(["fruity", "floral"]);
   });
 
   it("does not bring back a deleted brew", async () => {
@@ -325,7 +368,12 @@ describe("updateCoffeeLog", () => {
 describe("getCoffeeLog", () => {
   it("returns the brew, or null when there is none", async () => {
     failing.clear();
-    Object.assign(db, { coffee_logs: [], tags: [], coffee_log_tags: [] });
+    Object.assign(db, {
+      beans: [{ id: "bean-1" }, { id: "bean-2" }],
+      coffee_logs: [],
+      tags: [],
+      coffee_log_tags: [],
+    });
     await saveCoffeeLog(log);
 
     expect(await getCoffeeLog("log-1")).toMatchObject({ id: "log-1" });
@@ -380,5 +428,50 @@ describe("updateBean", () => {
     ).rejects.toThrow(BeanNotFoundError);
     expect(db.beans).toHaveLength(2);
     expect(await getBean("bean-3")).toBeNull();
+  });
+});
+
+describe("deleteCoffeeLog", () => {
+  beforeEach(() => {
+    failing.clear();
+    Object.assign(db, { coffee_logs: [{ id: "log-1" }, { id: "log-2" }] });
+  });
+
+  it("deletes only that brew, and a second delete is fine", async () => {
+    await deleteCoffeeLog("log-1");
+    await deleteCoffeeLog("log-1");
+    expect(db.coffee_logs).toEqual([{ id: "log-2" }]);
+  });
+
+  it("reports a failed delete", async () => {
+    failing.add("coffee_logs.delete");
+    await expect(deleteCoffeeLog("log-1")).rejects.toThrow(CoffeeLogWriteError);
+    expect(db.coffee_logs).toHaveLength(2);
+  });
+});
+
+describe("deleteBean", () => {
+  beforeEach(() => {
+    failing.clear();
+    Object.assign(db, {
+      beans: [{ id: "used" }, { id: "empty" }],
+      coffee_logs: [{ id: "log-1", bean_id: "used" }],
+    });
+  });
+
+  it("deletes a bean with no brews, and a second delete is fine", async () => {
+    await deleteBean("empty");
+    await deleteBean("empty");
+    expect(db.beans).toEqual([{ id: "used" }]);
+  });
+
+  it("refuses a bean that has brews", async () => {
+    await expect(deleteBean("used")).rejects.toThrow(BeanInUseError);
+    expect(db.beans).toHaveLength(2);
+  });
+
+  it("reports a failed delete", async () => {
+    failing.add("beans.delete");
+    await expect(deleteBean("empty")).rejects.toThrow(BeanWriteError);
   });
 });

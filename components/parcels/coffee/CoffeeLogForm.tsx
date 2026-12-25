@@ -2,13 +2,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { TickRow } from "./TickRow";
 import { BeanCombobox } from "./BeanCombobox";
 import { BeanFields } from "./BeanFields";
 import { TagInput } from "./TagInput";
 import { ChoiceGroup } from "./ChoiceGroup";
+import { DeleteControl } from "./DeleteControl";
 import { NumberStepper } from "./NumberStepper";
 import {
   Bean,
@@ -20,8 +21,10 @@ import {
 // type-only import: erased at build time, so zod stays out of the bundle
 import type { NewBrewInput } from "@/lib/parcels/coffee/schemas";
 import {
+  deleteBrew,
   logBrew,
   updateBrew,
+  type DeleteResult,
   type LogBrewResult,
 } from "@/lib/parcels/coffee/actions";
 
@@ -180,6 +183,23 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
     });
   };
 
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      let result: DeleteResult;
+      try {
+        result = await deleteBrew(logId);
+      } catch (err) {
+        // A successful delete redirects, which arrives here as an error that
+        // Next has to handle itself
+        unstable_rethrow(err);
+        setError("couldn't confirm the delete. try again.");
+        return;
+      }
+      setError(result.error ?? "failed to delete brew");
+    });
+  };
+
   return (
     <div className="mx-auto max-w-md space-y-4 px-6 py-8 md:px-0">
       <div>
@@ -278,6 +298,15 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
       >
         cancel
       </Link>
+
+      {brew && (
+        <DeleteControl
+          label="delete brew"
+          question="delete this brew for good?"
+          disabled={isPending}
+          onDelete={handleDelete}
+        />
+      )}
     </div>
   );
 };

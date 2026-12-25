@@ -1,14 +1,22 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { editBean } from "@/lib/parcels/coffee/actions";
+import { editBean, removeBean } from "@/lib/parcels/coffee/actions";
 import type { Bean } from "@/lib/parcels/coffee/types";
 import { BeanForm } from "./BeanForm";
 
-vi.mock("@/lib/parcels/coffee/actions", () => ({ editBean: vi.fn() }));
+vi.mock("@/lib/parcels/coffee/actions", () => ({
+  editBean: vi.fn(),
+  removeBean: vi.fn(),
+}));
 const mockEditBean = vi.mocked(editBean);
+const mockRemoveBean = vi.mocked(removeBean);
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+// the rest stays real: the form needs Next's own check for redirect errors
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push }),
+}));
 
 const bean: Bean = {
   id: "bean-1",
@@ -33,6 +41,7 @@ const save = async () => {
 describe("BeanForm", () => {
   beforeEach(() => {
     mockEditBean.mockReset();
+    mockRemoveBean.mockReset();
     push.mockReset();
   });
 
@@ -74,6 +83,19 @@ describe("BeanForm", () => {
     render(<BeanForm bean={bean} brewCount={0} />);
     rename("  ");
     expect(screen.getByRole("button", { name: "save changes" })).toBeDisabled();
+  });
+
+  it("offers delete only without brews, and shows why it was refused", async () => {
+    mockRemoveBean.mockResolvedValue({ ok: false, error: "has brews" });
+    const { unmount } = render(<BeanForm bean={bean} brewCount={1} />);
+    expect(screen.queryByRole("button", { name: "delete bean" })).toBeNull();
+    unmount();
+
+    render(<BeanForm bean={bean} brewCount={0} />);
+    fireEvent.click(screen.getByRole("button", { name: "delete bean" }));
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
+    await screen.findByText("has brews");
+    expect(mockRemoveBean).toHaveBeenCalledExactlyOnceWith("bean-1");
   });
 
   it("goes back to coffee on cancel", () => {

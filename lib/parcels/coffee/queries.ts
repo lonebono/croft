@@ -17,7 +17,9 @@ import {
   CoffeeLogNotFoundError,
   CoffeeLogReadError,
   CoffeeLogWriteError,
+  BeanDeletedError,
   BeanExistsError,
+  BeanInUseError,
   BeanNotFoundError,
   BeanReadError,
   BeanWriteError,
@@ -30,6 +32,11 @@ const LOG_TAGS = "coffee_log_tags";
 
 // Postgres error code for a primary key or unique constraint conflict
 const UNIQUE_VIOLATION = "23505";
+
+const FOREIGN_KEY_VIOLATION = "23503";
+// Postgres 18 reports `on delete restrict` with its own code, earlier versions
+// with the general one
+const REFERENCED_CODES = [FOREIGN_KEY_VIOLATION, "23001"];
 
 // ---------- beans ----------
 
@@ -95,6 +102,18 @@ export const updateBean = async (id: string, bean: NewBean): Promise<Bean> => {
   if (error) throw new BeanWriteError(error.message);
   if (!data) throw new BeanNotFoundError(id);
   return mapBeanRow(data);
+};
+
+// The foreign key refuses a bean that has brews, so there is no count check
+// beforehand that a brew logged in another tab could slip past.
+// A bean that is already gone is not an error: the result is the same.
+export const deleteBean = async (id: string): Promise<void> => {
+  const supabase = await createClient();
+  const { error } = await supabase.from(BEANS).delete().eq("id", id);
+
+  if (error && REFERENCED_CODES.includes(error.code))
+    throw new BeanInUseError();
+  if (error) throw new BeanWriteError(error.message);
 };
 
 export const getAllBeans = async (): Promise<Bean[]> => {
@@ -300,6 +319,8 @@ export const saveCoffeeLog = async (
         .select("*")
         .single()
     : inserted;
+  // bean_id is the only foreign key on a log
+  if (error?.code === FOREIGN_KEY_VIOLATION) throw new BeanDeletedError();
   if (error) throw new CoffeeLogWriteError(error.message);
 
   try {
@@ -330,11 +351,20 @@ export const updateCoffeeLog = async (
     .eq("id", log.id)
     .select("*")
     .maybeSingle();
+  if (error?.code === FOREIGN_KEY_VIOLATION) throw new BeanDeletedError();
   if (error) throw new CoffeeLogWriteError(error.message);
   if (!data) throw new CoffeeLogNotFoundError(log.id);
 
   await setLogTags(log.id, tagIds);
   return { ...mapLogRow(data), tagIds };
+};
+
+// Tag links go with the log (on delete cascade); the bean and tags stay.
+// Already gone is not an error, so a retry after a lost reply succeeds.
+export const deleteCoffeeLog = async (id: string): Promise<void> => {
+  const supabase = await createClient();
+  const { error } = await supabase.from(LOGS).delete().eq("id", id);
+  if (error) throw new CoffeeLogWriteError(error.message);
 };
 
 // ---------- row mappers ----------

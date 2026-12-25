@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { editBean, type EditBeanResult } from "@/lib/parcels/coffee/actions";
+import {
+  editBean,
+  removeBean,
+  type DeleteResult,
+  type EditBeanResult,
+} from "@/lib/parcels/coffee/actions";
 import type { Bean, NewBean } from "@/lib/parcels/coffee/types";
 import { BeanFields } from "./BeanFields";
+import { DeleteControl } from "./DeleteControl";
 import { TextField } from "./TextField";
 
 type BeanFormProps = {
@@ -58,6 +64,23 @@ export const BeanForm = ({ bean, brewCount }: BeanFormProps) => {
     });
   };
 
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      let result: DeleteResult;
+      try {
+        result = await removeBean(bean.id);
+      } catch (err) {
+        // A successful delete redirects, which arrives here as an error that
+        // Next has to handle itself
+        unstable_rethrow(err);
+        setError("couldn't confirm the delete. try again.");
+        return;
+      }
+      setError(result.error ?? "failed to delete bean");
+    });
+  };
+
   return (
     <div className="mx-auto w-full max-w-md space-y-4 px-6 py-8 md:px-0">
       <div>
@@ -92,6 +115,15 @@ export const BeanForm = ({ bean, brewCount }: BeanFormProps) => {
       >
         cancel
       </Link>
+
+      {brewCount === 0 && (
+        <DeleteControl
+          label="delete bean"
+          question="delete this bean for good?"
+          disabled={isPending}
+          onDelete={handleDelete}
+        />
+      )}
     </div>
   );
 };
