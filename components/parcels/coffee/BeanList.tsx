@@ -1,5 +1,6 @@
 // components/parcels/coffee/BeanList.tsx
 import type { Bean, BeanAggregate } from "@/lib/parcels/coffee/types";
+import { Dot } from "./Dot";
 
 type BeanListProps = {
   beans: Bean[];
@@ -28,23 +29,29 @@ export const BeanList = ({ beans, aggregates }: BeanListProps) => {
                 key={bean.id}
                 className="border-t border-[var(--divider)] py-3 text-xs text-[var(--text-muted)]"
               >
-                <div className="flex justify-between gap-4 text-sm">
-                  <span className="min-w-0 break-words text-[var(--text-primary)]">
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="min-w-0 break-words text-sm text-[var(--text-primary)]">
                     {bean.name}
                   </span>
-                  {aggregate && (
-                    <span className="text-[var(--highlight)]">
-                      {aggregate.rating.toFixed(1)}
-                    </span>
-                  )}
+                  <span className="shrink-0">
+                    {aggregate ? (
+                      <>
+                        {aggregate.brewCount}{" "}
+                        {aggregate.brewCount === 1 ? "brew" : "brews"}
+                        <Dot />
+                        <span className="text-[var(--highlight)]">
+                          avg {aggregate.rating.toFixed(1)}
+                        </span>
+                      </>
+                    ) : (
+                      "no brews yet"
+                    )}
+                  </span>
                 </div>
                 <p className="mt-1">
-                  {bean.roaster} · {bean.roastProfile}
-                </p>
-                <p className="mt-1">
-                  {aggregate
-                    ? `${aggregate.brewCount} ${aggregate.brewCount === 1 ? "brew" : "brews"}`
-                    : "no brews yet"}
+                  {bean.roaster}
+                  <Dot />
+                  {bean.roastProfile}
                 </p>
               </li>
             );

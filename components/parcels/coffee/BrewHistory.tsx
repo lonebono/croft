@@ -1,6 +1,7 @@
 // components/parcels/coffee/BrewHistory.tsx
 import { formatBrewedAt, pickTags } from "@/lib/parcels/coffee/format";
 import type { Bean, CoffeeLog, Tag } from "@/lib/parcels/coffee/types";
+import { Dot } from "./Dot";
 
 const MAX_TAGS = 3;
 
@@ -43,22 +44,32 @@ export const BrewHistory = ({
                 key={log.id}
                 className="border-t border-[var(--divider)] py-3 text-xs text-[var(--text-muted)]"
               >
-                <div className="flex justify-between gap-4 text-sm">
-                  <span className="min-w-0 break-words text-[var(--text-primary)]">
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="min-w-0 break-words text-sm text-[var(--text-primary)]">
                     {beanNames.get(log.beanId) ?? "unknown bean"}
                   </span>
-                  <span className="text-[var(--highlight)]">
-                    {log.rating}/5
+                  <span className="shrink-0">
+                    {log.brewMethod}
+                    <Dot />
+                    <span className="text-[var(--highlight)]">
+                      {log.rating}/5
+                    </span>
                   </span>
                 </div>
                 <p className="mt-1">
-                  {formatBrewedAt(log.brewedAt)} · {log.brewMethod} ·{" "}
-                  {log.doseG}g / {log.outputG}g · 1:{log.ratio.toFixed(1)}
+                  {formatBrewedAt(log.brewedAt)}
+                  <Dot />
+                  {log.doseG}g / {log.outputG}g
+                  <Dot />
+                  1:{log.ratio.toFixed(1)}
                 </p>
                 {shown.length > 0 && (
-                  <p className="mt-1 flex gap-2 text-[var(--accent)]">
+                  <p className="mt-1 flex text-[var(--accent)]">
+                    {/* separate spans: long tags get cut off, the count never */}
                     <span className="truncate">{shown.join(", ")}</span>
-                    {hiddenCount > 0 && <span>+{hiddenCount}</span>}
+                    {hiddenCount > 0 && (
+                      <span className="shrink-0">, +{hiddenCount}</span>
+                    )}
                   </p>
                 )}
               </li>

@@ -39,10 +39,9 @@ describe("BrewHistory", () => {
       <BrewHistory logs={[log]} hasMore={false} beans={[bean]} tags={[]} />,
     );
     expect(screen.getByText("Kenya AA")).toBeInTheDocument();
-    expect(screen.getByText("4/5")).toBeInTheDocument();
-    expect(
-      screen.getByText(/pourover · 15g \/ 250g · 1:16\.7/),
-    ).toBeInTheDocument();
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent("pourover · 4/5");
+    expect(row).toHaveTextContent("15g / 250g · 1:16.7");
     expect(screen.queryByText(/showing the latest/)).not.toBeInTheDocument();
   });
 
@@ -55,7 +54,9 @@ describe("BrewHistory", () => {
         tags={tags}
       />,
     );
-    expect(screen.getByText("+1")).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      /[a-d], [a-d], [a-d], \+1$/,
+    );
   });
 
   it("says when older brews are left out", () => {

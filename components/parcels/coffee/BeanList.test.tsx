@@ -30,9 +30,8 @@ describe("BeanList", () => {
     render(<BeanList beans={[brewed, unbrewed]} aggregates={[aggregate]} />);
     const [first, second] = screen.getAllByRole("listitem");
 
-    expect(within(first).getByText("4.5")).toBeInTheDocument();
-    expect(within(first).getByText("Yardstick · light")).toBeInTheDocument();
-    expect(within(first).getByText("2 brews")).toBeInTheDocument();
+    expect(first).toHaveTextContent("2 brews · avg 4.5");
+    expect(first).toHaveTextContent("Yardstick · light");
 
     expect(within(second).getByText("House Blend")).toBeInTheDocument();
     expect(within(second).getByText("no brews yet")).toBeInTheDocument();
