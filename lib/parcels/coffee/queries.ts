@@ -17,6 +17,8 @@ import {
   CoffeeLogNotFoundError,
   CoffeeLogReadError,
   CoffeeLogWriteError,
+  BeanExistsError,
+  BeanNotFoundError,
   BeanReadError,
   BeanWriteError,
 } from "./errors";
@@ -56,6 +58,42 @@ export const getOrCreateBean = async (bean: NewBean): Promise<Bean> => {
     .single();
 
   if (error) throw new BeanWriteError(error.message);
+  return mapBeanRow(data);
+};
+
+// null when no bean has this id, so the page can show its not-found UI
+export const getBean = async (id: string): Promise<Bean | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from(BEANS)
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new BeanReadError(error.message);
+  return data ? mapBeanRow(data) : null;
+};
+
+// Changes the bean for every brew that uses it: brews store only its id.
+// The unique constraint decides clashes, so there is no check beforehand
+// that another write could slip past.
+export const updateBean = async (id: string, bean: NewBean): Promise<Bean> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from(BEANS)
+    .update({
+      name: bean.name,
+      roaster: bean.roaster,
+      origin_type: bean.originType,
+      roast_profile: bean.roastProfile,
+    })
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
+
+  if (error?.code === UNIQUE_VIOLATION) throw new BeanExistsError();
+  if (error) throw new BeanWriteError(error.message);
+  if (!data) throw new BeanNotFoundError(id);
   return mapBeanRow(data);
 };
 

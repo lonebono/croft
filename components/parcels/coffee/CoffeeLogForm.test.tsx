@@ -151,6 +151,14 @@ describe("CoffeeLogForm", () => {
     });
   });
 
+  it("can be cancelled without logging anything", () => {
+    render(<CoffeeLogForm beans={[bean]} tags={[]} />);
+    expect(screen.getByRole("link", { name: "cancel" })).toHaveAttribute(
+      "href",
+      "/coffee",
+    );
+  });
+
   it("lowercases a tag as it is added", () => {
     render(<CoffeeLogForm beans={[bean]} tags={[]} />);
     const input = screen.getByPlaceholderText("add tags");

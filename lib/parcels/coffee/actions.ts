@@ -2,10 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { AppError } from "@/lib/errors";
-import { getOrCreateBean, saveCoffeeLog, updateCoffeeLog } from "./queries";
-import { newBrewSchema, type NewBrew, type NewBrewInput } from "./schemas";
+import {
+  getOrCreateBean,
+  saveCoffeeLog,
+  updateBean,
+  updateCoffeeLog,
+} from "./queries";
+import {
+  newBrewSchema,
+  updateBeanSchema,
+  type NewBrew,
+  type NewBrewInput,
+  type UpdateBeanInput,
+} from "./schemas";
 
 export type LogBrewResult = { ok: boolean; error: string | null };
+export type EditBeanResult = LogBrewResult;
 
 // Not exported: every export of a "use server" file is a public endpoint
 const resolveBeanId = async (bean: NewBrew["bean"]): Promise<string> => {
@@ -65,5 +77,29 @@ export const updateBrew = async (
   revalidatePath("/coffee");
   revalidatePath("/coffee/new");
   revalidatePath(`/coffee/${log.id}`);
+  return { ok: true, error: null };
+};
+
+export const editBean = async (
+  input: UpdateBeanInput,
+): Promise<EditBeanResult> => {
+  const parsed = updateBeanSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message };
+  }
+  const { id, ...bean } = parsed.data;
+
+  try {
+    await updateBean(id, bean);
+  } catch (err) {
+    if (err instanceof AppError) return { ok: false, error: err.message };
+    throw err;
+  }
+
+  revalidatePath("/coffee");
+  revalidatePath("/coffee/new");
+  // every brew page and bean page: a brew page shows its bean's name
+  revalidatePath("/coffee/[id]", "page");
+  revalidatePath("/coffee/beans/[id]", "page");
   return { ok: true, error: null };
 };

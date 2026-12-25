@@ -26,6 +26,14 @@ const aggregate: BeanAggregate = {
 };
 
 describe("BeanList", () => {
+  it("links each bean to its page", () => {
+    render(<BeanList beans={[brewed]} aggregates={[]} />);
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      "/coffee/beans/bean-1",
+    );
+  });
+
   it("shows averages only for beans that have brews", () => {
     render(<BeanList beans={[brewed, unbrewed]} aggregates={[aggregate]} />);
     const [first, second] = screen.getAllByRole("listitem");
