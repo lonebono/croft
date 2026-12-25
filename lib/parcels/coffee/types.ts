@@ -26,6 +26,18 @@ export const ROAST_PROFILES = [
   "dark",
 ] as const satisfies readonly RoastProfile[];
 
+// The intensity metrics, in form order. Rating is not one: it is a verdict on
+// the brew, so it never joins these on a chart.
+export const METRICS = [
+  "acidity",
+  "sweetness",
+  "body",
+  "aroma",
+  "fragrance",
+  "aftertaste",
+] as const satisfies readonly (keyof CoffeeLog)[];
+export type MetricScores<T> = Record<(typeof METRICS)[number], T>;
+
 // `satisfies` only rejects values that aren't in the enum. These make tsc
 // fail the other way too: a new DB enum value missing from its list.
 // AssertNever only accepts `never`, so any value left over by Exclude is a

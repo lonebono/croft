@@ -159,8 +159,9 @@ describe("CoffeeLogForm", () => {
     });
   });
 
-  it("offers no delete on a new brew", () => {
+  it("offers no delete and no chart on a new brew", () => {
     render(<CoffeeLogForm beans={[bean]} tags={[]} />);
+    expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("button", { name: "delete brew" })).toBeNull();
   });
 
@@ -224,6 +225,19 @@ describe("CoffeeLogForm editing a brew", () => {
     beanName: "Kenya AA",
     brewedAtText: "dec 23, 08:14",
     tagNames: ["fruity"],
+    aggregates: [
+      {
+        beanId: bean.id,
+        brewCount: 2,
+        rating: 3.5,
+        acidity: 1.5,
+        sweetness: 2.5,
+        body: 3.5,
+        aroma: 4.5,
+        fragrance: 4.5,
+        aftertaste: 3.5,
+      },
+    ],
   };
   const renderEdit = () =>
     render(<CoffeeLogForm beans={[bean]} tags={[]} brew={brew} />);
@@ -267,6 +281,50 @@ describe("CoffeeLogForm editing a brew", () => {
       tagNames: ["fruity"],
     });
     expect(mockLogBrew).not.toHaveBeenCalled();
+  });
+
+  it("charts the brew as it is edited, against the saved average", () => {
+    renderEdit();
+    expect(screen.getByRole("img", { name: "rating 4 / 3.5" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "acidity: 5 of 5" }));
+    fireEvent.click(screen.getByRole("button", { name: "rating: 2 of 5" }));
+    expect(
+      screen.getByRole("img", {
+        name: /^acidity 5 \/ 1\.5, sweetness 2 \/ 2\.5/,
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole("img", { name: "rating 2 / 3.5" })).toBeVisible();
+    expect(screen.getByText("bean average, 2 brews")).toBeVisible();
+  });
+
+  it("switches the average with the bean", () => {
+    const other = { ...bean, id: "bean-2", name: "Gesha" };
+    render(
+      <CoffeeLogForm
+        beans={[bean, other]}
+        tags={[]}
+        brew={{
+          ...brew,
+          aggregates: [
+            ...brew.aggregates,
+            {
+              ...brew.aggregates[0],
+              beanId: "bean-2",
+              brewCount: 1,
+              rating: 1,
+            },
+          ],
+        }}
+      />,
+    );
+    const picker = screen.getByPlaceholderText("bean name");
+    fireEvent.change(picker, { target: { value: "Gesha" } });
+    expect(screen.getByText("no bean average yet")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Gesha · / }));
+    expect(screen.getByText("bean average, 1 brew")).toBeVisible();
+    expect(screen.getByRole("img", { name: "rating 4 / 1.0" })).toBeVisible();
   });
 
   it("keeps the changes when a save fails", async () => {
