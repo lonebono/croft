@@ -1,14 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect, RedirectType } from "next/navigation";
 import { AppError } from "@/lib/errors";
+import { BeanDeletedError } from "./errors";
 import {
+  deleteBean,
+  deleteCoffeeLog,
   getOrCreateBean,
   saveCoffeeLog,
   updateBean,
   updateCoffeeLog,
 } from "./queries";
 import {
+  beanIdSchema,
+  logIdSchema,
   newBrewSchema,
   updateBeanSchema,
   type NewBrew,
@@ -18,6 +24,7 @@ import {
 
 export type LogBrewResult = { ok: boolean; error: string | null };
 export type EditBeanResult = LogBrewResult;
+export type DeleteResult = LogBrewResult;
 
 // Not exported: every export of a "use server" file is a public endpoint
 const resolveBeanId = async (bean: NewBrew["bean"]): Promise<string> => {
@@ -44,6 +51,8 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
     const beanId = await resolveBeanId(bean);
     await saveCoffeeLog({ ...log, beanId }, tagNames);
   } catch (err) {
+    // drops the deleted bean from the open form's picker; typed values stay
+    if (err instanceof BeanDeletedError) revalidatePath("/coffee/new");
     // Expected failures (DB rejected the write, network) become form errors;
     // anything else is a bug and goes to the error boundary
     if (err instanceof AppError) return { ok: false, error: err.message };
@@ -70,6 +79,7 @@ export const updateBrew = async (
     const beanId = await resolveBeanId(bean);
     await updateCoffeeLog({ ...log, beanId }, tagNames);
   } catch (err) {
+    if (err instanceof BeanDeletedError) revalidatePath(`/coffee/${log.id}`);
     if (err instanceof AppError) return { ok: false, error: err.message };
     throw err;
   }
@@ -102,4 +112,48 @@ export const editBean = async (
   revalidatePath("/coffee/[id]", "page");
   revalidatePath("/coffee/beans/[id]", "page");
   return { ok: true, error: null };
+};
+
+// The deletes return only on failure. On success they redirect from here, not
+// from the form: revalidating also refreshes the open page, whose row is gone,
+// so it could show "not found" before the form navigates away. `replace` keeps
+// the Back button from returning to the deleted page.
+// redirect() throws, so it has to stay outside the try.
+export const deleteBrew = async (id: string): Promise<DeleteResult> => {
+  const parsed = logIdSchema.safeParse(id);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message };
+  }
+
+  try {
+    await deleteCoffeeLog(parsed.data);
+  } catch (err) {
+    if (err instanceof AppError) return { ok: false, error: err.message };
+    throw err;
+  }
+
+  revalidatePath("/coffee");
+  // a bean page shows its brew count
+  revalidatePath("/coffee/beans/[id]", "page");
+  redirect("/coffee", RedirectType.replace);
+};
+
+export const removeBean = async (id: string): Promise<DeleteResult> => {
+  const parsed = beanIdSchema.safeParse(id);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message };
+  }
+
+  try {
+    await deleteBean(parsed.data);
+  } catch (err) {
+    if (err instanceof AppError) return { ok: false, error: err.message };
+    throw err;
+  }
+
+  revalidatePath("/coffee");
+  // both brew forms offer the bean in their picker
+  revalidatePath("/coffee/new");
+  revalidatePath("/coffee/[id]", "page");
+  redirect("/coffee", RedirectType.replace);
 };

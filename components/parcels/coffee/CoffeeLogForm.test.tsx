@@ -1,18 +1,26 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { redirect, RedirectType } from "next/navigation";
+import { Component, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { logBrew, updateBrew } from "@/lib/parcels/coffee/actions";
+import { deleteBrew, logBrew, updateBrew } from "@/lib/parcels/coffee/actions";
 import type { Bean } from "@/lib/parcels/coffee/types";
 import { CoffeeLogForm, type EditableBrew } from "./CoffeeLogForm";
 
 vi.mock("@/lib/parcels/coffee/actions", () => ({
+  deleteBrew: vi.fn(),
   logBrew: vi.fn(),
   updateBrew: vi.fn(),
 }));
 const mockLogBrew = vi.mocked(logBrew);
 const mockUpdateBrew = vi.mocked(updateBrew);
+const mockDeleteBrew = vi.mocked(deleteBrew);
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+// the rest stays real: the form needs Next's own check for redirect errors
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push }),
+}));
 
 const bean: Bean = {
   id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f",
@@ -151,6 +159,11 @@ describe("CoffeeLogForm", () => {
     });
   });
 
+  it("offers no delete on a new brew", () => {
+    render(<CoffeeLogForm beans={[bean]} tags={[]} />);
+    expect(screen.queryByRole("button", { name: "delete brew" })).toBeNull();
+  });
+
   it("can be cancelled without logging anything", () => {
     render(<CoffeeLogForm beans={[bean]} tags={[]} />);
     expect(screen.getByRole("link", { name: "cancel" })).toHaveAttribute(
@@ -169,6 +182,23 @@ describe("CoffeeLogForm", () => {
     ).toBeInTheDocument();
   });
 });
+
+// Stands in for Next's redirect boundary
+class CatchError extends Component<{
+  children: ReactNode;
+  onError: (error: unknown) => void;
+}> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    this.props.onError(error);
+  }
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
 describe("CoffeeLogForm editing a brew", () => {
   // every value differs from the form's defaults, so a missed one shows up
@@ -207,6 +237,7 @@ describe("CoffeeLogForm editing a brew", () => {
   beforeEach(() => {
     mockLogBrew.mockReset();
     mockUpdateBrew.mockReset();
+    mockDeleteBrew.mockReset();
     push.mockReset();
   });
 
@@ -253,6 +284,48 @@ describe("CoffeeLogForm editing a brew", () => {
       rating: 2,
     });
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("keeps the changes when a delete fails, and can retry", async () => {
+    mockDeleteBrew.mockResolvedValueOnce({ ok: false, error: "no luck" });
+    mockDeleteBrew.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderEdit();
+    fireEvent.click(screen.getByRole("button", { name: "rating: 2 of 5" }));
+    fireEvent.click(screen.getByRole("button", { name: "delete brew" }));
+    expect(mockDeleteBrew).not.toHaveBeenCalled();
+
+    const confirm = screen.getByRole("button", { name: "delete" });
+    fireEvent.click(confirm);
+    await screen.findByText("no luck");
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    await screen.findByText("couldn't confirm the delete. try again.");
+
+    expect(mockDeleteBrew.mock.calls).toEqual([[brew.log.id], [brew.log.id]]);
+    expect(
+      screen.getByRole("button", { name: "rating: 3 of 5" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("hands the redirect after a delete to Next, not to the error text", async () => {
+    mockDeleteBrew.mockImplementation(async () =>
+      redirect("/coffee", RedirectType.replace),
+    );
+    const onError = vi.fn();
+    render(
+      <CatchError onError={onError}>
+        <CoffeeLogForm beans={[bean]} tags={[]} brew={brew} />
+      </CatchError>,
+      { onCaughtError: () => {} },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "delete brew" }));
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
+
+    await waitFor(() =>
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "NEXT_REDIRECT" }),
+      ),
+    );
   });
 
   it("goes back to the history on cancel", () => {

@@ -54,3 +54,18 @@ export class BeanExistsError extends AppError {
     this.name = "BeanExistsError";
   }
 }
+
+// Saving a brew whose bean was deleted after the form loaded
+export class BeanDeletedError extends AppError {
+  constructor() {
+    super("this bean was deleted. pick another", "BEAN_DELETED");
+    this.name = "BeanDeletedError";
+  }
+}
+
+export class BeanInUseError extends AppError {
+  constructor() {
+    super("this bean has brews, so it can't be deleted", "BEAN_IN_USE");
+    this.name = "BeanInUseError";
+  }
+}
