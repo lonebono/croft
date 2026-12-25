@@ -6,6 +6,7 @@ import { Bean, BeanOriginType, RoastProfile } from "@/lib/parcels/coffee/types";
 
 type BeanComboboxProps = {
   beans: Bean[];
+  initialQuery?: string;
   onSelect: (bean: Bean | null) => void;
   onCreateNew: (draft: {
     name: string;
@@ -17,10 +18,11 @@ type BeanComboboxProps = {
 
 export const BeanCombobox = ({
   beans,
+  initialQuery = "",
   onSelect,
   onCreateNew,
 }: BeanComboboxProps) => {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 

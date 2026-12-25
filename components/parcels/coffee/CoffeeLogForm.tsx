@@ -1,6 +1,7 @@
 // components/parcels/coffee/CoffeeLogForm.tsx
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { TickRow } from "./TickRow";
@@ -11,6 +12,7 @@ import { NumberStepper } from "./NumberStepper";
 import {
   Bean,
   BrewMethod,
+  CoffeeLog,
   Tag,
   BREW_METHODS,
   ORIGIN_TYPES,
@@ -18,37 +20,65 @@ import {
 } from "@/lib/parcels/coffee/types";
 // type-only import: erased at build time, so zod stays out of the bundle
 import type { NewBrewInput } from "@/lib/parcels/coffee/schemas";
-import { logBrew, type LogBrewResult } from "@/lib/parcels/coffee/actions";
+import {
+  logBrew,
+  updateBrew,
+  type LogBrewResult,
+} from "@/lib/parcels/coffee/actions";
+
+// A saved brew with the names the form shows (the log itself has ids only)
+export type EditableBrew = {
+  log: CoffeeLog;
+  beanName: string;
+  // already formatted by the server: the browser could format it differently
+  brewedAtText: string;
+  tagNames: string[];
+};
 
 type CoffeeLogFormProps = {
   beans: Bean[];
   tags: Tag[];
+  // set to edit this brew instead of logging a new one
+  brew?: EditableBrew;
 };
 
-export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
+export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
   const router = useRouter();
+  const log = brew?.log;
 
   // The log's primary key. Kept until a save succeeds, so retrying after a
   // failure updates the same row instead of adding a second brew
-  const [logId, setLogId] = useState(() => crypto.randomUUID());
+  const [logId, setLogId] = useState(() => log?.id ?? crypto.randomUUID());
 
   // existing bean (id only) or a new-bean draft; null until one is picked
-  const [bean, setBean] = useState<NewBrewInput["bean"] | null>(null);
+  const [bean, setBean] = useState<NewBrewInput["bean"] | null>(
+    log ? { kind: "existing", id: log.beanId } : null,
+  );
 
-  const [brewMethod, setBrewMethod] = useState<BrewMethod>("espresso");
-  const [brewTimeSeconds, setBrewTimeSeconds] = useState("");
-  const [doseG, setDoseG] = useState("");
-  const [outputG, setOutputG] = useState("");
+  const [brewMethod, setBrewMethod] = useState<BrewMethod>(
+    log?.brewMethod ?? "espresso",
+  );
+  const [brewTimeSeconds, setBrewTimeSeconds] = useState(
+    log?.brewTimeSeconds?.toString() ?? "",
+  );
+  const [doseG, setDoseG] = useState(log?.doseG.toString() ?? "");
+  const [outputG, setOutputG] = useState(log?.outputG.toString() ?? "");
 
-  const [rating, setRating] = useState<number | null>(null);
-  const [acidity, setAcidity] = useState<number | null>(null);
-  const [sweetness, setSweetness] = useState<number | null>(null);
-  const [body, setBody] = useState<number | null>(null);
-  const [aroma, setAroma] = useState<number | null>(null);
-  const [fragrance, setFragrance] = useState<number | null>(null);
-  const [aftertaste, setAftertaste] = useState<number | null>(null);
+  const [rating, setRating] = useState<number | null>(log?.rating ?? null);
+  const [acidity, setAcidity] = useState<number | null>(log?.acidity ?? null);
+  const [sweetness, setSweetness] = useState<number | null>(
+    log?.sweetness ?? null,
+  );
+  const [body, setBody] = useState<number | null>(log?.body ?? null);
+  const [aroma, setAroma] = useState<number | null>(log?.aroma ?? null);
+  const [fragrance, setFragrance] = useState<number | null>(
+    log?.fragrance ?? null,
+  );
+  const [aftertaste, setAftertaste] = useState<number | null>(
+    log?.aftertaste ?? null,
+  );
 
-  const [tagNames, setTagNames] = useState<string[]>([]);
+  const [tagNames, setTagNames] = useState<string[]>(brew?.tagNames ?? []);
   const [error, setError] = useState<string | null>(null);
   // isPending stays true until the async transition (the action call) settles
   const [isPending, startTransition] = useTransition();
@@ -109,15 +139,25 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
     startTransition(async () => {
       let result: LogBrewResult;
       try {
-        result = await logBrew(payload);
+        result = await (brew ? updateBrew(payload) : logBrew(payload));
       } catch {
         // Connection dropped or the server crashed. Uncaught, this would hit
         // the error boundary and unmount the form with everything typed in it
-        setError("couldn't confirm the save. try again, it won't log twice.");
+        setError(
+          brew
+            ? "couldn't confirm the save. try again."
+            : "couldn't confirm the save. try again, it won't log twice.",
+        );
         return;
       }
       if (!result.ok) {
-        setError(result.error ?? "failed to log brew");
+        setError(result.error ?? "failed to save brew");
+        return;
+      }
+
+      // No reset when editing: the fields would flash empty before the history opens
+      if (brew) {
+        router.push("/coffee");
         return;
       }
 
@@ -143,15 +183,23 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
 
   return (
     <div className="mx-auto max-w-md space-y-4 px-6 py-8 md:px-0">
-      <h1 className="font-serif text-lg text-[var(--text-primary)]">
-        New brew
-      </h1>
+      <div>
+        <h1 className="font-serif text-lg text-[var(--text-primary)]">
+          {brew ? "Edit brew" : "New brew"}
+        </h1>
+        {brew && (
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            {brew.brewedAtText}
+          </p>
+        )}
+      </div>
 
       <div className="border-t border-[var(--divider)] pt-4">
         {/* logId changes after a save, so the key clears the typed text */}
         <BeanCombobox
           key={logId}
           beans={beans}
+          initialQuery={brew?.beanName}
           onSelect={(picked) =>
             setBean(picked ? { kind: "existing", id: picked.id } : null)
           }
@@ -237,8 +285,17 @@ export const CoffeeLogForm = ({ beans, tags }: CoffeeLogFormProps) => {
         disabled={!canSubmit}
         className="w-full border border-[var(--divider)] py-2 text-sm text-[var(--text-primary)] disabled:opacity-40 enabled:hover:border-[var(--accent)]"
       >
-        log brew
+        {brew ? "save changes" : "log brew"}
       </button>
+
+      {brew && (
+        <Link
+          href="/coffee"
+          className="block w-full py-2 text-center text-sm text-[var(--text-muted)] hover:text-[var(--accent)]"
+        >
+          cancel
+        </Link>
+      )}
     </div>
   );
 };

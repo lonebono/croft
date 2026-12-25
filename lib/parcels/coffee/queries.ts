@@ -161,6 +161,19 @@ export const getRecentCoffeeLogs = async (
   return { logs: logs.slice(0, limit), hasMore: logs.length > limit };
 };
 
+// null when no brew has this id, so the page can show its not-found UI
+export const getCoffeeLog = async (id: string): Promise<CoffeeLog | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from(LOGS)
+    .select("*, coffee_log_tags(tag_id)")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new CoffeeLogReadError(error.message);
+  return data ? mapLogRow(data) : null;
+};
+
 export const getFilteredCoffeeLogs = async (
   filters: CoffeeLogFilters = {},
 ): Promise<CoffeeLog[]> => {
@@ -230,21 +243,7 @@ export const saveCoffeeLog = async (
   // Tags first: if this fails, the only leftovers are unused tags
   const tagIds = await getOrCreateTagIds(tagNames);
 
-  const values = {
-    bean_id: log.beanId,
-    brew_method: log.brewMethod,
-    brew_time_seconds: log.brewTimeSeconds,
-    dose_g: log.doseG,
-    output_g: log.outputG,
-    rating: log.rating,
-    acidity: log.acidity,
-    sweetness: log.sweetness,
-    body: log.body,
-    aroma: log.aroma,
-    fragrance: log.fragrance,
-    aftertaste: log.aftertaste,
-    ...(log.brewedAt ? { brewed_at: log.brewedAt } : {}),
-  };
+  const values = toLogValues(log);
 
   // Insert, then update on conflict, rather than one upsert: this way we know
   // whether this call created the row, which decides if cleanup may delete it
@@ -277,7 +276,46 @@ export const saveCoffeeLog = async (
   return { ...mapLogRow(data), tagIds };
 };
 
+// Edits an existing brew. Separate from saveCoffeeLog, which inserts when the
+// id is missing: an edit must not bring back a brew deleted in another tab.
+// If the tags fail after the row saved, a retry repairs them.
+export const updateCoffeeLog = async (
+  log: NewCoffeeLog,
+  tagNames: string[] = [],
+): Promise<CoffeeLog> => {
+  const supabase = await createClient();
+  const tagIds = await getOrCreateTagIds(tagNames);
+
+  const { data, error } = await supabase
+    .from(LOGS)
+    .update(toLogValues(log))
+    .eq("id", log.id)
+    .select("*")
+    .maybeSingle();
+  if (error) throw new CoffeeLogWriteError(error.message);
+  if (!data) throw new CoffeeLogNotFoundError(log.id);
+
+  await setLogTags(log.id, tagIds);
+  return { ...mapLogRow(data), tagIds };
+};
+
 // ---------- row mappers ----------
+
+const toLogValues = (log: NewCoffeeLog) => ({
+  bean_id: log.beanId,
+  brew_method: log.brewMethod,
+  brew_time_seconds: log.brewTimeSeconds,
+  dose_g: log.doseG,
+  output_g: log.outputG,
+  rating: log.rating,
+  acidity: log.acidity,
+  sweetness: log.sweetness,
+  body: log.body,
+  aroma: log.aroma,
+  fragrance: log.fragrance,
+  aftertaste: log.aftertaste,
+  ...(log.brewedAt ? { brewed_at: log.brewedAt } : {}),
+});
 
 const mapBeanRow = (row: Tables<"beans">): Bean => ({
   id: row.id,

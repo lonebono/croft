@@ -45,6 +45,16 @@ describe("BrewHistory", () => {
     expect(screen.queryByText(/showing the latest/)).not.toBeInTheDocument();
   });
 
+  it("links each brew to its page", () => {
+    render(
+      <BrewHistory logs={[log]} hasMore={false} beans={[bean]} tags={[]} />,
+    );
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      `/coffee/${log.id}`,
+    );
+  });
+
   it("counts the tags it leaves out", () => {
     render(
       <BrewHistory
