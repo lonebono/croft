@@ -51,8 +51,16 @@ export const newBrewSchema = z.object({
   aroma: metric("aroma"),
   fragrance: metric("fragrance"),
   aftertaste: metric("aftertaste"),
+  // lowercase before the dedupe below, so "Fruity" and "fruity" are one tag
   tagNames: z
-    .array(z.string().trim().min(1).max(40, "tags must be under 40 characters"))
+    .array(
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .min(1)
+        .max(40, "tags must be under 40 characters"),
+    )
     .max(20, "at most 20 tags")
     .transform((names) => [...new Set(names)]),
 });

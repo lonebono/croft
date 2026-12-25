@@ -37,13 +37,14 @@ export const TagInput = ({ tags, onChange, existingTags }: TagInputProps) => {
   );
 
   const commitTag = (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (tags.some((t) => t.toLowerCase() === trimmed.toLowerCase())) {
+    // newBrewSchema lowercases too; doing it here shows what will be saved
+    const normalized = name.trim().toLowerCase();
+    if (!normalized) return;
+    if (tags.includes(normalized)) {
       setInput("");
       return;
     }
-    onChange([...tags, trimmed]);
+    onChange([...tags, normalized]);
     setInput("");
     setIsOpen(false);
   };
@@ -67,13 +68,13 @@ export const TagInput = ({ tags, onChange, existingTags }: TagInputProps) => {
         {tags.map((tag) => (
           <span
             key={tag}
-            className="flex items-center gap-1 border border-[var(--divider)] px-2 py-0.5 text-xs text-[var(--text-base)]"
+            className="flex items-center gap-1 border border-[var(--divider)] px-2 py-0.5 text-xs text-[var(--text-primary)]"
           >
             {tag}
             <button
               type="button"
               onClick={() => removeTag(tag)}
-              aria-label={`Remove ${tag}`}
+              aria-label={`remove ${tag}`}
               className="text-[var(--text-muted)] hover:text-[var(--highlight)]"
             >
               ×
@@ -90,8 +91,8 @@ export const TagInput = ({ tags, onChange, existingTags }: TagInputProps) => {
           }}
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder={tags.length === 0 ? "Add tags" : ""}
-          className="flex-1 border-0 bg-transparent py-0.5 text-sm text-[var(--text-base)] outline-none"
+          placeholder={tags.length === 0 ? "add tags" : ""}
+          className="flex-1 border-0 bg-transparent py-0.5 text-sm text-[var(--text-primary)] outline-none"
         />
       </div>
 
@@ -102,7 +103,7 @@ export const TagInput = ({ tags, onChange, existingTags }: TagInputProps) => {
               key={tag.id}
               type="button"
               onClick={() => commitTag(tag.name)}
-              className="block w-full px-2 py-1 text-left text-sm text-[var(--text-base)] hover:bg-[var(--divider)]"
+              className="block w-full px-2 py-1 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--divider)]"
             >
               {tag.name}
             </button>

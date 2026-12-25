@@ -45,11 +45,10 @@ export const BeanCombobox = ({
       bean.roaster.toLowerCase().includes(normalizedQuery),
   );
 
-  const exactMatch = beans.some(
-    (bean) => bean.name.toLowerCase() === normalizedQuery,
-  );
-
-  const showCreateOption = normalizedQuery.length > 0 && !exactMatch;
+  // Offered even when the name exists: the same bean can come from another
+  // roaster or in another roast. An exact repeat reuses the existing row
+  // (getOrCreateBean)
+  const showCreateOption = normalizedQuery.length > 0;
 
   const handleSelect = (bean: Bean) => {
     setQuery(bean.name);
@@ -68,8 +67,8 @@ export const BeanCombobox = ({
           onSelect(null);
         }}
         onFocus={() => setIsOpen(true)}
-        placeholder="Bean name"
-        className="w-full border-0 border-b border-[var(--divider)] bg-transparent py-1 text-sm text-[var(--text-base)] outline-none focus:border-[var(--accent)]"
+        placeholder="bean name"
+        className="w-full border-0 border-b border-[var(--divider)] bg-transparent py-1 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
       />
 
       {isOpen && (query.length > 0 || matches.length > 0) && (
@@ -79,9 +78,9 @@ export const BeanCombobox = ({
               key={bean.id}
               type="button"
               onClick={() => handleSelect(bean)}
-              className="block w-full px-2 py-1 text-left text-sm text-[var(--text-base)] hover:bg-[var(--divider)]"
+              className="block w-full px-2 py-1 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--divider)]"
             >
-              {bean.name} — {bean.roaster}
+              {bean.name} · {bean.roaster} · {bean.roastProfile}
             </button>
           ))}
 
@@ -99,7 +98,7 @@ export const BeanCombobox = ({
               }}
               className="block w-full border-t border-[var(--divider)] px-2 py-1 text-left text-sm text-[var(--highlight)]"
             >
-              + Create &quot;{query.trim()}&quot;
+              + create &quot;{query.trim()}&quot;
             </button>
           )}
         </div>
