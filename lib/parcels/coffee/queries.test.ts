@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CoffeeLogNotFoundError, CoffeeLogWriteError } from "./errors";
 import {
+  BeanExistsError,
+  BeanNotFoundError,
+  CoffeeLogNotFoundError,
+  CoffeeLogWriteError,
+} from "./errors";
+import {
+  getBean,
   getCoffeeLog,
   getRecentCoffeeLogs,
   saveCoffeeLog,
+  updateBean,
   updateCoffeeLog,
 } from "./queries";
 import type { NewCoffeeLog } from "./types";
@@ -25,6 +32,7 @@ const { db, failing } = vi.hoisted(() => ({
 
 const UNIQUE_KEYS: Record<string, string[]> = {
   coffee_logs: ["id"],
+  beans: ["name", "roaster", "roast_profile"],
   tags: ["name"],
   coffee_log_tags: ["coffee_log_id", "tag_id"],
 };
@@ -120,7 +128,17 @@ class FakeQuery {
       }
     } else if (this.op === "update") {
       result = db[this.table].filter(matches);
-      for (const row of result) Object.assign(row, this.rows[0]);
+      for (const row of result) {
+        const updated = { ...row, ...this.rows[0] };
+        const clashes = db[this.table].some(
+          (other) =>
+            other !== row &&
+            UNIQUE_KEYS[this.table].every((key) => other[key] === updated[key]),
+        );
+        if (clashes)
+          return { data: null, error: { code: "23505", message: "duplicate" } };
+        Object.assign(row, updated);
+      }
     } else if (this.op === "delete") {
       result = db[this.table].filter(matches);
       db[this.table] = db[this.table].filter((row) => !matches(row));
@@ -312,5 +330,55 @@ describe("getCoffeeLog", () => {
 
     expect(await getCoffeeLog("log-1")).toMatchObject({ id: "log-1" });
     expect(await getCoffeeLog("log-2")).toBeNull();
+  });
+});
+
+describe("updateBean", () => {
+  const kenya = {
+    name: "Kenya AA",
+    roaster: "Yardstick",
+    originType: "single-origin",
+    roastProfile: "light",
+  } as const;
+  const row = (id: string, name: string) => ({
+    id,
+    name,
+    roaster: "Yardstick",
+    origin_type: "single-origin",
+    roast_profile: "light",
+  });
+
+  beforeEach(() => {
+    failing.clear();
+    Object.assign(db, {
+      beans: [row("bean-1", "Kenya AA"), row("bean-2", "Kenay AA")],
+    });
+  });
+
+  it("changes only that bean", async () => {
+    await updateBean("bean-2", { ...kenya, roastProfile: "dark" });
+
+    expect(await getBean("bean-2")).toMatchObject({
+      name: "Kenya AA",
+      roastProfile: "dark",
+    });
+    expect(db.beans[0]).toEqual(row("bean-1", "Kenya AA"));
+  });
+
+  it("refuses details another bean already has", async () => {
+    await expect(updateBean("bean-2", kenya)).rejects.toThrow(BeanExistsError);
+    expect(db.beans[1]).toEqual(row("bean-2", "Kenay AA"));
+  });
+
+  it("does not clash with itself when nothing changed", async () => {
+    await expect(updateBean("bean-1", kenya)).resolves.toMatchObject(kenya);
+  });
+
+  it("does not create a bean for an unknown id", async () => {
+    await expect(
+      updateBean("bean-3", { ...kenya, name: "New" }),
+    ).rejects.toThrow(BeanNotFoundError);
+    expect(db.beans).toHaveLength(2);
+    expect(await getBean("bean-3")).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { TickRow } from "./TickRow";
 import { BeanCombobox } from "./BeanCombobox";
+import { BeanFields } from "./BeanFields";
 import { TagInput } from "./TagInput";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { NumberStepper } from "./NumberStepper";
@@ -15,8 +16,6 @@ import {
   CoffeeLog,
   Tag,
   BREW_METHODS,
-  ORIGIN_TYPES,
-  ROAST_PROFILES,
 } from "@/lib/parcels/coffee/types";
 // type-only import: erased at build time, so zod stays out of the bundle
 import type { NewBrewInput } from "@/lib/parcels/coffee/schemas";
@@ -209,24 +208,9 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
         {/* the kind check narrows `bean`, so roaster etc. type-check below */}
         {bean?.kind === "new" && (
           <div className="mt-3 space-y-3 border-l-2 border-[var(--accent)] pl-3">
-            <input
-              type="text"
-              placeholder="roaster"
-              value={bean.roaster}
-              onChange={(e) => setBean({ ...bean, roaster: e.target.value })}
-              className="w-full border-0 border-b border-[var(--divider)] bg-transparent py-1 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-            />
-
-            <ChoiceGroup
-              options={ORIGIN_TYPES}
-              value={bean.originType}
-              onChange={(originType) => setBean({ ...bean, originType })}
-            />
-
-            <ChoiceGroup
-              options={ROAST_PROFILES}
-              value={bean.roastProfile}
-              onChange={(roastProfile) => setBean({ ...bean, roastProfile })}
+            <BeanFields
+              value={bean}
+              onChange={(change) => setBean({ ...bean, ...change })}
             />
           </div>
         )}
@@ -288,14 +272,12 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
         {brew ? "save changes" : "log brew"}
       </button>
 
-      {brew && (
-        <Link
-          href="/coffee"
-          className="block w-full py-2 text-center text-sm text-[var(--text-muted)] hover:text-[var(--accent)]"
-        >
-          cancel
-        </Link>
-      )}
+      <Link
+        href="/coffee"
+        className="block w-full py-2 text-center text-sm text-[var(--text-muted)] hover:text-[var(--accent)]"
+      >
+        cancel
+      </Link>
     </div>
   );
 };

@@ -17,17 +17,24 @@ const grams = (label: string) =>
     .positive(`${label} must be more than 0`)
     .max(999.99, `${label} must be under 1000 g`);
 
+// Shared by creating and editing, so both follow the same rules
+const beanDetails = {
+  name: z.string().trim().min(1, "bean name is required").max(120),
+  roaster: z.string().trim().min(1, "roaster is required").max(120),
+  originType: z.enum(ORIGIN_TYPES),
+  roastProfile: z.enum(ROAST_PROFILES),
+};
+
+export const beanIdSchema = z.uuid("invalid bean");
+
+export const updateBeanSchema = z.object({ id: beanIdSchema, ...beanDetails });
+export type UpdateBeanInput = z.input<typeof updateBeanSchema>;
+
 // Discriminated union on `kind`: checking `bean.kind === "new"` narrows the
 // type, so TypeScript knows name/roaster exist in that branch
 const beanSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("existing"), id: z.uuid("invalid bean") }),
-  z.object({
-    kind: z.literal("new"),
-    name: z.string().trim().min(1, "bean name is required").max(120),
-    roaster: z.string().trim().min(1, "roaster is required").max(120),
-    originType: z.enum(ORIGIN_TYPES),
-    roastProfile: z.enum(ROAST_PROFILES),
-  }),
+  z.object({ kind: z.literal("existing"), id: beanIdSchema }),
+  z.object({ kind: z.literal("new"), ...beanDetails }),
 ]);
 
 // Also checked by the brew page: Postgres errors on a malformed uuid, which

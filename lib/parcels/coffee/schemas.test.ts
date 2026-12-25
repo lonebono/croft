@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newBrewSchema, type NewBrewInput } from "./schemas";
+import { newBrewSchema, type NewBrewInput, updateBeanSchema } from "./schemas";
 
 const valid: NewBrewInput = {
   id: "8d3c1f52-0b7e-4c39-a6d4-5e9f7a2b1c80",
@@ -118,4 +118,27 @@ describe("newBrewSchema", () => {
   it("rejects an empty tag", () => {
     expect(errorFor({ ...valid, tagNames: ["  "] })).not.toBeNull();
   });
+});
+
+describe("updateBeanSchema", () => {
+  const bean = {
+    id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f",
+    name: " Kenya AA ",
+    roaster: "Yardstick",
+    originType: "single-origin",
+    roastProfile: "light",
+  };
+
+  it("trims the name", () => {
+    expect(updateBeanSchema.parse(bean).name).toBe("Kenya AA");
+  });
+
+  it.each([{ name: "  " }, { roaster: "" }, { id: "nope" }])(
+    "rejects %o",
+    (change) => {
+      expect(updateBeanSchema.safeParse({ ...bean, ...change }).success).toBe(
+        false,
+      );
+    },
+  );
 });

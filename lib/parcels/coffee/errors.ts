@@ -44,3 +44,13 @@ export class BeanWriteError extends AppError {
     this.name = "BeanWriteError";
   }
 }
+
+export class BeanExistsError extends AppError {
+  constructor() {
+    super(
+      "you already have this bean (same name, roaster and roast)",
+      "BEAN_EXISTS",
+    );
+    this.name = "BeanExistsError";
+  }
+}
