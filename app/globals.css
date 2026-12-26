@@ -28,6 +28,12 @@
   --font-mono: var(--font-jetbrains-mono);
 }
 
+/* The header's height plus some air: keeps a field from hiding behind the
+   sticky header when the browser scrolls to it, e.g. tabbing backwards */
+html {
+  scroll-padding-top: 6rem;
+}
+
 body {
   background: var(--bg-base);
   color: var(--text-primary);

@@ -211,7 +211,7 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
 
   return (
     <div
-      className={`mx-auto grid max-w-md grid-cols-1 gap-4 px-6 py-8 md:px-0 ${
+      className={`mx-auto grid max-w-md grid-cols-1 gap-4 px-4 py-8 md:px-0 ${
         brew
           ? "lg:max-w-none lg:grid-cols-[28rem_24rem] lg:grid-rows-[auto_1fr] lg:justify-center lg:gap-x-16"
           : ""
