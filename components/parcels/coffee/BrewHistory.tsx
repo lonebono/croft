@@ -61,7 +61,9 @@ export const BrewHistory = ({
                   <p className="mt-1">
                     {formatBrewedAt(log.brewedAt)}
                     <Dot />
-                    {log.doseG}g / {log.outputG}g
+                    <span className="[word-spacing:-0.3em]">
+                      {log.doseG}g / {log.outputG}g
+                    </span>
                     <Dot />
                     1:{log.ratio.toFixed(1)}
                   </p>

@@ -34,7 +34,7 @@ const BrewLink = ({ log, bean }: BrewOfTheDay) => (
     className={`flex flex-1 flex-col text-xs text-[var(--text-muted)] ${TILE_LINK_CLASS}`}
   >
     <div className="flex items-baseline justify-between gap-2">
-      <span className="line-clamp-3 min-w-0 text-sm break-words text-[var(--text-primary)]">
+      <span className="line-clamp-3 min-w-0 text-sm break-words text-[var(--text-primary)] [@media(max-height:400px)]:line-clamp-2">
         {bean.name}
       </span>
       <span className="flex shrink-0 items-baseline gap-1 text-sm text-[var(--highlight)]">
@@ -45,7 +45,9 @@ const BrewLink = ({ log, bean }: BrewOfTheDay) => (
       </span>
     </div>
     {/* The radar stays in the bottom right corner. Narrow tiles have room for
-        only the short lines beside it, wide ones (lg) for all of them. */}
+        only the short lines beside it, wide ones (lg) for all of them.
+        Its smallest height and the two-line name above keep a sideways phone
+        (667x375) from scrolling. */}
     <div className="mt-1 grid flex-1 grid-cols-[minmax(0,1fr)_5rem] grid-rows-[auto_1fr] gap-x-1 gap-y-1 lg:gap-x-2 lg:grid-cols-[minmax(6.5rem,1fr)_minmax(0,11rem)]">
       <div className="col-span-2 space-y-1 lg:col-span-1">
         <p>
@@ -69,7 +71,7 @@ const BrewLink = ({ log, bean }: BrewOfTheDay) => (
         <p>1:{log.ratio.toFixed(1)}</p>
       </div>
       {/* absolute, so the drawing's own size never makes the tile taller */}
-      <div className="relative col-start-2 row-start-2 h-[clamp(3.5rem,14dvh,5.75rem)] self-end lg:row-span-2 lg:row-start-1 lg:h-full lg:max-h-52">
+      <div className="relative col-start-2 row-start-2 h-[clamp(3.25rem,14dvh,5.75rem)] self-end lg:row-span-2 lg:row-start-1 lg:h-full lg:max-h-52">
         <div className="absolute inset-0">
           <BrewRadar scores={log} average={null} labels="icons" />
         </div>
