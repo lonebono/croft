@@ -1,11 +1,8 @@
 import { AppError } from "@/lib/errors";
 
 export class CoffeeLogNotFoundError extends AppError {
-  constructor(id?: string) {
-    super(
-      id ? `coffee log ${id} not found` : "no coffee logs found",
-      "COFFEE_LOG_NOT_FOUND",
-    );
+  constructor(id: string) {
+    super(`coffee log ${id} not found`, "COFFEE_LOG_NOT_FOUND");
     this.name = "CoffeeLogNotFoundError";
   }
 }

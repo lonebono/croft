@@ -1,6 +1,12 @@
 import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteBrew, logBrew, removeBean, updateBrew } from "./actions";
+import {
+  deleteBrew,
+  editBean,
+  logBrew,
+  removeBean,
+  updateBrew,
+} from "./actions";
 import {
   BeanDeletedError,
   BeanInUseError,
@@ -10,6 +16,7 @@ import {
   deleteBean,
   deleteCoffeeLog,
   saveCoffeeLog,
+  updateBean,
   updateCoffeeLog,
 } from "./queries";
 import type { NewBrewInput } from "./schemas";
@@ -19,6 +26,7 @@ vi.mock("./queries", () => ({
   deleteBean: vi.fn(),
   deleteCoffeeLog: vi.fn(),
   saveCoffeeLog: vi.fn(),
+  updateBean: vi.fn(),
   updateCoffeeLog: vi.fn(),
 }));
 
@@ -72,24 +80,61 @@ describe.each([
   });
 });
 
-describe("saving a brew whose bean was deleted", () => {
-  const brew: NewBrewInput = {
-    id,
-    bean: { kind: "existing", id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f" },
-    brewMethod: "espresso",
-    brewTimeSeconds: null,
-    doseG: 18,
-    outputG: 36,
-    rating: 3,
-    acidity: 3,
-    sweetness: 3,
-    body: 3,
-    aroma: 3,
-    fragrance: 3,
-    aftertaste: 3,
-    tagNames: [],
-  };
+const brew: NewBrewInput = {
+  id,
+  bean: { kind: "existing", id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f" },
+  brewMethod: "espresso",
+  brewTimeSeconds: null,
+  doseG: 18,
+  outputG: 36,
+  rating: 3,
+  acidity: 3,
+  sweetness: 3,
+  body: 3,
+  aroma: 3,
+  fragrance: 3,
+  aftertaste: 3,
+  tagNames: [],
+};
 
+describe("refreshing the dashboard", () => {
+  beforeEach(() => {
+    vi.mocked(revalidatePath).mockReset();
+    for (const query of [
+      saveCoffeeLog,
+      updateCoffeeLog,
+      updateBean,
+      deleteCoffeeLog,
+    ])
+      vi.mocked(query).mockReset();
+  });
+
+  it.each([
+    ["logBrew", () => logBrew(brew)],
+    ["updateBrew", () => updateBrew(brew)],
+    [
+      "editBean",
+      () =>
+        editBean({
+          id,
+          name: "Kenya AA",
+          roaster: "Yardstick",
+          originType: "single-origin",
+          roastProfile: "light",
+        }),
+    ],
+  ])("%s refreshes it", async (_name, save) => {
+    expect(await save()).toEqual({ ok: true, error: null });
+    expect(revalidatePath).toHaveBeenCalledWith("/");
+  });
+
+  it("deleteBrew refreshes it", async () => {
+    await expect(deleteBrew(id)).rejects.toEqual(toCoffee);
+    expect(revalidatePath).toHaveBeenCalledWith("/");
+  });
+});
+
+describe("saving a brew whose bean was deleted", () => {
   it.each([
     [logBrew, vi.mocked(saveCoffeeLog), "/coffee/new"],
     [updateBrew, vi.mocked(updateCoffeeLog), `/coffee/${id}`],

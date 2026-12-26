@@ -10,9 +10,11 @@ import {
   CoffeeLog,
   NewCoffeeLog,
   BeanAggregate,
+  BrewOfTheDay,
   Tag,
   CoffeeLogFilters,
 } from "./types";
+import { manilaDayNumber } from "./format";
 import {
   CoffeeLogNotFoundError,
   CoffeeLogReadError,
@@ -183,19 +185,30 @@ const getOrCreateTagIds = async (tagNames: string[]): Promise<string[]> => {
 
 // ---------- coffee logs ----------
 
-export const getLatestCoffeeLog = async (): Promise<CoffeeLog> => {
+// One brew per Manila day, or null when there are none. Going by id mixes old
+// and new brews (ids are random), and counting on by one each day shows every
+// brew before any repeats.
+export const getBrewOfTheDay = async (
+  now = new Date(),
+): Promise<BrewOfTheDay | null> => {
   const supabase = await createClient();
+  const { count, error: countError } = await supabase
+    .from(LOGS)
+    .select("*", { count: "exact", head: true });
+
+  if (countError) throw new CoffeeLogReadError(countError.message);
+  if (!count) return null;
+
+  const index = manilaDayNumber(now) % count;
   const { data, error } = await supabase
     .from(LOGS)
-    .select("*, coffee_log_tags(tag_id)")
-    .order("brewed_at", { ascending: false })
-    .limit(1)
+    .select("*, coffee_log_tags(tag_id), beans(*)")
+    .order("id")
+    .range(index, index)
     .maybeSingle();
 
   if (error) throw new CoffeeLogReadError(error.message);
-  if (!data) throw new CoffeeLogNotFoundError();
-
-  return mapLogRow(data);
+  return data ? { log: mapLogRow(data), bean: mapBeanRow(data.beans) } : null;
 };
 
 // Newest first. Asks for one row more than `limit`: if it comes back, there

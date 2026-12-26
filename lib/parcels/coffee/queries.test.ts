@@ -6,12 +6,14 @@ import {
   BeanNotFoundError,
   BeanWriteError,
   CoffeeLogNotFoundError,
+  CoffeeLogReadError,
   CoffeeLogWriteError,
 } from "./errors";
 import {
   deleteBean,
   deleteCoffeeLog,
   getBean,
+  getBrewOfTheDay,
   getCoffeeLog,
   getRecentCoffeeLogs,
   saveCoffeeLog,
@@ -27,6 +29,7 @@ import type { NewCoffeeLog } from "./types";
 type Row = Record<string, unknown>;
 type Result = {
   data: unknown;
+  count?: number;
   error: { code: string; message: string } | null;
 };
 
@@ -49,11 +52,15 @@ class FakeQuery {
   private filters: ((row: Row) => boolean)[] = [];
   private isSingle = false;
   private orderBy: string | null = null;
+  private ascending = true;
+  private firstRow = 0;
   private maxRows = Infinity;
+  private isCount = false;
 
   constructor(private table: string) {}
 
-  select() {
+  select(_columns?: string, options?: { head?: boolean }) {
+    this.isCount = options?.head ?? false;
     return this;
   }
   insert(rows: Row | Row[]) {
@@ -96,14 +103,18 @@ class FakeQuery {
   maybeSingle() {
     return this.single();
   }
-  // descending only: the one direction the queries here use
-  order(column: string) {
+  order(column: string, options?: { ascending: boolean }) {
     this.orderBy = column;
+    this.ascending = options?.ascending ?? true;
     return this;
   }
   limit(count: number) {
     this.maxRows = count;
     return this;
+  }
+  range(from: number, to: number) {
+    this.firstRow = from;
+    return this.limit(to - from + 1);
   }
 
   // `await` calls this, like it does on a real Supabase query
@@ -165,9 +176,13 @@ class FakeQuery {
       const column = this.orderBy;
       if (column)
         result.sort((a, b) =>
-          String(b[column]).localeCompare(String(a[column])),
+          this.ascending
+            ? String(a[column]).localeCompare(String(b[column]))
+            : String(b[column]).localeCompare(String(a[column])),
         );
-      result = result.slice(0, this.maxRows);
+      if (this.isCount)
+        return { data: null, count: result.length, error: null };
+      result = result.slice(this.firstRow, this.firstRow + this.maxRows);
     }
 
     return { data: this.isSingle ? (result[0] ?? null) : result, error: null };
@@ -224,6 +239,45 @@ describe("getRecentCoffeeLogs", () => {
     const { logs, hasMore } = await getRecentCoffeeLogs(3);
     expect(logs).toHaveLength(3);
     expect(hasMore).toBe(false);
+  });
+});
+
+describe("getBrewOfTheDay", () => {
+  const bean = { id: "bean-1", name: "Kenya AA" };
+  const brewOn = async (date: string) =>
+    (await getBrewOfTheDay(new Date(date)))?.log.id;
+
+  beforeEach(() => {
+    failing.clear();
+    Object.assign(db, {
+      coffee_logs: ["b", "c", "a"].map((id) => ({ id, ratio: 2, beans: bean })),
+    });
+  });
+
+  it("returns the brew with its bean", async () => {
+    expect(await getBrewOfTheDay()).toMatchObject({ bean, log: { ratio: 2 } });
+  });
+
+  it("keeps one brew all day and changes at midnight in Manila", async () => {
+    const start = await brewOn("2026-12-25T16:00:00Z");
+    expect(await brewOn("2026-12-26T15:59:59Z")).toBe(start);
+    expect(await brewOn("2026-12-26T16:00:00Z")).not.toBe(start);
+  });
+
+  it("shows every brew before repeating one", async () => {
+    const days = ["26", "27", "28"].map((day) => `2026-12-${day}T04:00:00Z`);
+    const shown = await Promise.all(days.map(brewOn));
+    expect(shown.sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("returns null when there are no brews", async () => {
+    db.coffee_logs = [];
+    expect(await getBrewOfTheDay()).toBeNull();
+  });
+
+  it("throws a read error when the database can't be reached", async () => {
+    failing.add("coffee_logs.select");
+    await expect(getBrewOfTheDay()).rejects.toThrow(CoffeeLogReadError);
   });
 });
 

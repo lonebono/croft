@@ -1,3 +1,12 @@
+import {
+  Droplet,
+  Flower,
+  Hourglass,
+  Leaf,
+  Weight,
+  Wind,
+  type LucideIcon,
+} from "lucide-react";
 import { METRICS, type MetricScores } from "@/lib/parcels/coffee/types";
 import { formatPair } from "./formatPair";
 
@@ -5,6 +14,17 @@ type BrewRadarProps = {
   scores: MetricScores<number | null>;
   // null when the bean has no brews yet
   average: MetricScores<number> | null;
+  // icons take less room than words, for the dashboard tile
+  labels?: "words" | "icons";
+};
+
+const METRIC_ICONS: MetricScores<LucideIcon> = {
+  acidity: Droplet,
+  sweetness: Leaf,
+  body: Weight,
+  aroma: Wind,
+  fragrance: Flower,
+  aftertaste: Hourglass,
 };
 
 const MAX = 5;
@@ -15,6 +35,14 @@ const HEIGHT = 204;
 const CENTER = { x: WIDTH / 2, y: 102 };
 const RADIUS = 76;
 const LABEL_GAP = 12;
+const ICON_SIZE = 20;
+const ICON_GAP = 18;
+
+const VIEW_BOXES = {
+  words: `0 0 ${WIDTH} ${HEIGHT}`,
+  // the same drawing, cropped to where the icons end
+  icons: "58 -1 180 205",
+};
 
 // First axis points straight up, the rest follow clockwise
 const angleOf = (index: number) =>
@@ -43,14 +71,20 @@ const labelPlacement = (index: number) => {
   return { x, y: y + 4, anchor: side > 0 ? "start" : "end" } as const;
 };
 
-export const BrewRadar = ({ scores, average }: BrewRadarProps) => (
+export const BrewRadar = ({
+  scores,
+  average,
+  labels = "words",
+}: BrewRadarProps) => (
   <svg
-    viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+    viewBox={VIEW_BOXES[labels]}
+    // icons: any spare room goes above and to the left, for a corner spot
+    preserveAspectRatio={labels === "icons" ? "xMaxYMax" : undefined}
     role="img"
     aria-label={METRICS.map(
       (metric) => `${metric} ${formatPair(scores[metric], average?.[metric])}`,
     ).join(", ")}
-    className="block w-full"
+    className={labels === "icons" ? "block h-full w-full" : "block w-full"}
   >
     {LEVELS.map((level) => (
       <polygon
@@ -96,6 +130,21 @@ export const BrewRadar = ({ scores, average }: BrewRadarProps) => (
     />
 
     {METRICS.map((metric, index) => {
+      if (labels === "icons") {
+        const Icon = METRIC_ICONS[metric];
+        const { x, y } = pointAt(index, RADIUS + ICON_GAP);
+        return (
+          <Icon
+            key={metric}
+            x={(x - ICON_SIZE / 2).toFixed(2)}
+            y={(y - ICON_SIZE / 2).toFixed(2)}
+            size={ICON_SIZE}
+            strokeWidth={1.5}
+            color="var(--text-muted)"
+          />
+        );
+      }
+
       const { x, y, anchor } = labelPlacement(index);
       return (
         <text

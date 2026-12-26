@@ -59,6 +59,8 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
     throw err;
   }
 
+  // The dashboard's pick depends on how many brews there are
+  revalidatePath("/");
   // The list shows the new brew; the form offers its new bean and tags
   revalidatePath("/coffee");
   revalidatePath("/coffee/new");
@@ -86,6 +88,7 @@ export const updateBrew = async (
     throw err;
   }
 
+  revalidatePath("/");
   revalidatePath("/coffee");
   revalidatePath("/coffee/new");
   revalidatePath("/coffee/[id]", "page");
@@ -108,6 +111,7 @@ export const editBean = async (
     throw err;
   }
 
+  revalidatePath("/");
   revalidatePath("/coffee");
   revalidatePath("/coffee/new");
   // every brew page and bean page: a brew page shows its bean's name
@@ -134,6 +138,7 @@ export const deleteBrew = async (id: string): Promise<DeleteResult> => {
     throw err;
   }
 
+  revalidatePath("/");
   revalidatePath("/coffee");
   // the bean's average on its other brews' pages, and its brew count
   revalidatePath("/coffee/[id]", "page");
@@ -154,6 +159,7 @@ export const removeBean = async (id: string): Promise<DeleteResult> => {
     throw err;
   }
 
+  // not the dashboard: the bean on it has a brew, so it is never this one
   revalidatePath("/coffee");
   // both brew forms offer the bean in their picker
   revalidatePath("/coffee/new");
