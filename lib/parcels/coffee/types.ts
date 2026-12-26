@@ -85,6 +85,9 @@ export type NewCoffeeLog = Omit<CoffeeLog, "ratio" | "brewedAt" | "tagIds"> & {
   tagIds?: string[];
 };
 
+// The dashboard tile's brew, with its bean's details
+export type BrewOfTheDay = { log: CoffeeLog; bean: Bean };
+
 export type BeanAggregate = {
   beanId: string;
   brewCount: number;

@@ -1,19 +1,30 @@
 import { DashboardGrid } from "@/components/layout/DashboardGrid";
-import Link from "next/link";
+import { DashboardTile } from "@/components/layout/DashboardTile";
+import { CoffeeTile } from "@/components/parcels/coffee/CoffeeTile";
+import { AppError } from "@/lib/errors";
+import { getBrewOfTheDay } from "@/lib/parcels/coffee/queries";
 
-export const HomePage = () => {
+// A failed read costs only its own tile, not the whole dashboard. Anything
+// that isn't an AppError is a bug (or Next's own signal) and still throws.
+const loadBrew = async () => {
+  try {
+    return await getBrewOfTheDay();
+  } catch (err) {
+    if (!(err instanceof AppError)) throw err;
+    console.error(err);
+    return "unavailable" as const;
+  }
+};
+
+export const HomePage = async () => {
+  const brew = await loadBrew();
+
   return (
     <DashboardGrid
-      finance={<div className="text-[var(--text-muted)]">Finance</div>}
-      calendar={<div className="text-[var(--text-muted)]">Calendar</div>}
-      wardrobe={<div className="text-[var(--text-muted)]">Wardrobe</div>}
-      coffee={
-        <div className="text-[var(--text-muted)]">
-          <Link href="/coffee" className="text-[var(--accent)]">
-            Coffee
-          </Link>
-        </div>
-      }
+      finance={<DashboardTile title="Finance" />}
+      calendar={<DashboardTile title="Calendar" />}
+      wardrobe={<DashboardTile title="Wardrobe" />}
+      coffee={<CoffeeTile brew={brew} />}
     />
   );
 };

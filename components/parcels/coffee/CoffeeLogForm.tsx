@@ -218,7 +218,7 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
       }`}
     >
       <div>
-        <h1 className="font-serif text-lg text-[var(--text-primary)]">
+        <h1 className="text-lg text-[var(--text-primary)]">
           {brew ? "Edit brew" : "New brew"}
         </h1>
         {brew && (
