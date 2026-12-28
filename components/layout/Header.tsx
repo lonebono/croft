@@ -1,6 +1,8 @@
 // components/layout/Header.tsx
+import { Suspense } from "react";
 import Link from "next/link";
 import { signOut } from "@/lib/auth/actions";
+import { SurveyStatus } from "./SurveyStatus";
 
 // Phones: sign out sits beside Croft, so the coordinates and the date have the
 // second row to themselves. From md it moves down to the end of that row.
@@ -21,9 +23,10 @@ export const Header = () => {
       {/* a p around the small text: its taller line gives this row the same
           height with sign out in it (md) or not (phones) */}
       <p className="col-start-2 row-start-2 justify-self-end">
-        <span className="font-mono text-xs text-[var(--status-surveyed)]">
-          surveyed Jul 4, 09:12<span className="hidden md:inline"> |</span>
-        </span>
+        {/* the page doesn't wait for the date; the space holds the row open */}
+        <Suspense fallback={<span className="font-mono text-xs">&nbsp;</span>}>
+          <SurveyStatus />
+        </Suspense>
       </p>
       <form
         action={signOut}

@@ -21,7 +21,6 @@
   --text-muted: #8a8a82;
   --accent: #c2a878; /* straw gold: hover/active, straw tick, active label underline */
   --highlight: #c97b54; /* warm copper: values, emphasis */
-  --status-live: #7a8b5c; /* lichen green */
   --status-surveyed: #8a8a82; /* muted grey */
 
   --font-display: var(--font-roboto-slab);

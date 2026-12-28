@@ -1,6 +1,7 @@
 // components/parcels/coffee/BrewHistory.tsx
 import Link from "next/link";
-import { formatBrewedAt, pickTags } from "@/lib/parcels/coffee/format";
+import { formatDateTime } from "@/lib/format";
+import { pickTags } from "@/lib/parcels/coffee/format";
 import type { Bean, CoffeeLog, Tag } from "@/lib/parcels/coffee/types";
 import { Dot } from "./Dot";
 
@@ -59,7 +60,7 @@ export const BrewHistory = ({
                     </span>
                   </div>
                   <p className="mt-1">
-                    {formatBrewedAt(log.brewedAt)}
+                    {formatDateTime(log.brewedAt)}
                     <Dot />
                     <span className="[word-spacing:-0.3em]">
                       {log.doseG}g / {log.outputG}g

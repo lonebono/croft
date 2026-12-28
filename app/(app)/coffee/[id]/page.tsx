@@ -2,7 +2,7 @@
 import { notFound } from "next/navigation";
 import { CoffeeLogForm } from "@/components/parcels/coffee/CoffeeLogForm";
 import { BeanNotFoundError } from "@/lib/parcels/coffee/errors";
-import { formatBrewedAt } from "@/lib/parcels/coffee/format";
+import { formatDateTime } from "@/lib/format";
 import {
   getAllBeanAggregates,
   getAllBeans,
@@ -42,7 +42,7 @@ export default async function BrewPage({ params }: BrewPageProps) {
       brew={{
         log,
         beanName: bean.name,
-        brewedAtText: formatBrewedAt(log.brewedAt),
+        brewedAtText: formatDateTime(log.brewedAt),
         tagNames,
         aggregates,
       }}

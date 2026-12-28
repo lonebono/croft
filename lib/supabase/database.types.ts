@@ -48,6 +48,7 @@ export type Database = {
           roast_profile: Database["public"]["Enums"]["roast_profile"]
           roaster: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -71,6 +72,7 @@ export type Database = {
           coffee_log_id: string
           tag_id: string
         }
+        ComputedFields: never
         Insert: {
           coffee_log_id: string
           tag_id: string
@@ -115,6 +117,7 @@ export type Database = {
           ratio: number | null
           sweetness: number
         }
+        ComputedFields: never
         Insert: {
           acidity: number
           aftertaste: number
@@ -130,7 +133,7 @@ export type Database = {
           id?: string
           output_g: number
           rating: number
-          ratio?: number | null
+          ratio?: never
           sweetness: number
         }
         Update: {
@@ -148,7 +151,7 @@ export type Database = {
           id?: string
           output_g?: number
           rating?: number
-          ratio?: number | null
+          ratio?: never
           sweetness?: number
         }
         Relationships: [
@@ -161,11 +164,28 @@ export type Database = {
           },
         ]
       }
+      last_change: {
+        Row: {
+          changed_at: string
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at: string
+          id?: boolean
+        }
+        Update: {
+          changed_at?: string
+          id?: boolean
+        }
+        Relationships: []
+      }
       tags: {
         Row: {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           name: string
@@ -190,6 +210,7 @@ export type Database = {
           rating: number | null
           sweetness: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "coffee_logs_bean_id_fkey"

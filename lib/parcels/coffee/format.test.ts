@@ -1,28 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBrewedAt, pickTags } from "./format";
-
-describe("formatBrewedAt", () => {
-  const now = new Date("2026-12-25T00:00:00Z");
-
-  it("shows the Manila day and time, not the UTC ones", () => {
-    expect(formatBrewedAt("2026-12-22T23:30:00Z", now)).toBe("dec 23, 07:30");
-  });
-
-  it("shows midnight as 00, not 24", () => {
-    expect(formatBrewedAt("2026-12-22T16:00:00Z", now)).toBe("dec 23, 00:00");
-  });
-
-  it("adds the year for a brew from another year", () => {
-    expect(formatBrewedAt("2025-12-23T00:14:00Z", now)).toBe(
-      "dec 23, 2025, 08:14",
-    );
-  });
-
-  it("compares years in Manila time", () => {
-    // already 2026 in Manila, still 2025 in UTC
-    expect(formatBrewedAt("2025-12-31T16:30:00Z", now)).toBe("jan 1, 00:30");
-  });
-});
+import { pickTags } from "./format";
 
 describe("pickTags", () => {
   const names = ["nutty", "fruity", "floral", "citrus", "berry"];
