@@ -1,5 +1,6 @@
 import { DashboardGrid } from "@/components/layout/DashboardGrid";
 import { DashboardTile } from "@/components/layout/DashboardTile";
+import { RefreshOnReturn } from "@/components/layout/RefreshOnReturn";
 import { CoffeeTile } from "@/components/parcels/coffee/CoffeeTile";
 import { AppError } from "@/lib/errors";
 import { getBrewOfTheDay } from "@/lib/parcels/coffee/queries";
@@ -20,12 +21,15 @@ export const HomePage = async () => {
   const brew = await loadBrew();
 
   return (
-    <DashboardGrid
-      finance={<DashboardTile title="Finance" />}
-      calendar={<DashboardTile title="Calendar" />}
-      wardrobe={<DashboardTile title="Wardrobe" />}
-      coffee={<CoffeeTile brew={brew} />}
-    />
+    <>
+      <RefreshOnReturn />
+      <DashboardGrid
+        finance={<DashboardTile title="Finance" />}
+        calendar={<DashboardTile title="Calendar" />}
+        wardrobe={<DashboardTile title="Wardrobe" />}
+        coffee={<CoffeeTile brew={brew} />}
+      />
+    </>
   );
 };
 

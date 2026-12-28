@@ -1,5 +1,6 @@
 // app/(app)/coffee/page.tsx
 import Link from "next/link";
+import { RefreshOnReturn } from "@/components/layout/RefreshOnReturn";
 import { BeanList } from "@/components/parcels/coffee/BeanList";
 import { BrewHistory } from "@/components/parcels/coffee/BrewHistory";
 import {
@@ -21,6 +22,7 @@ export default async function CoffeePage() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
+      <RefreshOnReturn />
       <div className="mb-8 flex items-baseline justify-between">
         <h1 className="text-lg">Coffee</h1>
         <Link
