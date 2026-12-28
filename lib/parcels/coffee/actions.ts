@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { AppError } from "@/lib/errors";
+import { recordChange } from "@/lib/last-change/queries";
 import { BeanDeletedError } from "./errors";
 import {
   deleteBean,
@@ -38,6 +39,14 @@ const resolveBeanId = async (bean: NewBrew["bean"]): Promise<string> => {
   return id;
 };
 
+// Every successful action ends here, before any redirect(). The date sits in
+// the layout, which doesn't re-render on navigation, so the layout has to be
+// refreshed; that covers every page under it too.
+const finishSave = async (): Promise<void> => {
+  await recordChange();
+  revalidatePath("/", "layout");
+};
+
 // The `input` type checks the form at compile time only. A Server Action is a
 // public POST endpoint, so anything can arrive here: safeParse is the real gate.
 export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
@@ -59,13 +68,7 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
     throw err;
   }
 
-  // The dashboard's pick depends on how many brews there are
-  revalidatePath("/");
-  // The list shows the new brew; the form offers its new bean and tags
-  revalidatePath("/coffee");
-  revalidatePath("/coffee/new");
-  // every brew page: each shows its bean's average
-  revalidatePath("/coffee/[id]", "page");
+  await finishSave();
   return { ok: true, error: null };
 };
 
@@ -88,10 +91,7 @@ export const updateBrew = async (
     throw err;
   }
 
-  revalidatePath("/");
-  revalidatePath("/coffee");
-  revalidatePath("/coffee/new");
-  revalidatePath("/coffee/[id]", "page");
+  await finishSave();
   return { ok: true, error: null };
 };
 
@@ -111,12 +111,7 @@ export const editBean = async (
     throw err;
   }
 
-  revalidatePath("/");
-  revalidatePath("/coffee");
-  revalidatePath("/coffee/new");
-  // every brew page and bean page: a brew page shows its bean's name
-  revalidatePath("/coffee/[id]", "page");
-  revalidatePath("/coffee/beans/[id]", "page");
+  await finishSave();
   return { ok: true, error: null };
 };
 
@@ -138,11 +133,7 @@ export const deleteBrew = async (id: string): Promise<DeleteResult> => {
     throw err;
   }
 
-  revalidatePath("/");
-  revalidatePath("/coffee");
-  // the bean's average on its other brews' pages, and its brew count
-  revalidatePath("/coffee/[id]", "page");
-  revalidatePath("/coffee/beans/[id]", "page");
+  await finishSave();
   redirect("/coffee", RedirectType.replace);
 };
 
@@ -159,10 +150,6 @@ export const removeBean = async (id: string): Promise<DeleteResult> => {
     throw err;
   }
 
-  // not the dashboard: the bean on it has a brew, so it is never this one
-  revalidatePath("/coffee");
-  // both brew forms offer the bean in their picker
-  revalidatePath("/coffee/new");
-  revalidatePath("/coffee/[id]", "page");
+  await finishSave();
   redirect("/coffee", RedirectType.replace);
 };

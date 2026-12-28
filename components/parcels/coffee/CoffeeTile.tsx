@@ -6,7 +6,7 @@ import {
   TILE_LINK_CLASS,
   TILE_PADDING,
 } from "@/components/layout/DashboardTile";
-import { formatBrewedAt } from "@/lib/parcels/coffee/format";
+import { formatDateTime } from "@/lib/format";
 import type { BrewOfTheDay } from "@/lib/parcels/coffee/types";
 import { BrewRadar } from "./BrewRadar";
 import { Dot } from "./Dot";
@@ -61,7 +61,7 @@ const BrewLink = ({ log, bean }: BrewOfTheDay) => (
             {bean.originType}
           </span>
         </p>
-        <p>{formatBrewedAt(log.brewedAt)}</p>
+        <p>{formatDateTime(log.brewedAt)}</p>
       </div>
       <div className="space-y-1">
         {/* narrower spaces around the slash, like Dot */}

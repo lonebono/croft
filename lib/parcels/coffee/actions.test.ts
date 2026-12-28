@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { recordChange } from "@/lib/last-change/queries";
 import {
   deleteBrew,
   editBean,
@@ -19,9 +20,10 @@ import {
   updateBean,
   updateCoffeeLog,
 } from "./queries";
-import type { NewBrewInput } from "./schemas";
+import type { NewBrewInput, UpdateBeanInput } from "./schemas";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/last-change/queries", () => ({ recordChange: vi.fn() }));
 vi.mock("./queries", () => ({
   deleteBean: vi.fn(),
   deleteCoffeeLog: vi.fn(),
@@ -56,10 +58,9 @@ describe.each([
     query.mockReset();
   });
 
-  it("deletes, refreshes the list, then replaces the page with /coffee", async () => {
+  it("deletes, then replaces the page with /coffee", async () => {
     await expect(action(id)).rejects.toEqual(toCoffee);
     expect(query).toHaveBeenCalledExactlyOnceWith(id);
-    expect(revalidatePath).toHaveBeenCalledWith("/coffee");
   });
 
   it("rejects a malformed id without touching the database", async () => {
@@ -97,40 +98,44 @@ const brew: NewBrewInput = {
   tagNames: [],
 };
 
-describe("refreshing the dashboard", () => {
+const bean: UpdateBeanInput = {
+  id,
+  name: "Kenya AA",
+  roaster: "Yardstick",
+  originType: "single-origin",
+  roastProfile: "light",
+};
+
+describe.each([
+  ["logBrew", () => logBrew(brew), vi.mocked(saveCoffeeLog)],
+  ["updateBrew", () => updateBrew(brew), vi.mocked(updateCoffeeLog)],
+  ["editBean", () => editBean(bean), vi.mocked(updateBean)],
+  ["deleteBrew", () => deleteBrew(id), vi.mocked(deleteCoffeeLog)],
+  ["removeBean", () => removeBean(id), vi.mocked(deleteBean)],
+])("the last change date after %s", (name, run, query) => {
   beforeEach(() => {
     vi.mocked(revalidatePath).mockReset();
-    for (const query of [
-      saveCoffeeLog,
-      updateCoffeeLog,
-      updateBean,
-      deleteCoffeeLog,
-    ])
-      vi.mocked(query).mockReset();
+    vi.mocked(recordChange).mockReset();
+    query.mockReset();
   });
 
-  it.each([
-    ["logBrew", () => logBrew(brew)],
-    ["updateBrew", () => updateBrew(brew)],
-    [
-      "editBean",
-      () =>
-        editBean({
-          id,
-          name: "Kenya AA",
-          roaster: "Yardstick",
-          originType: "single-origin",
-          roastProfile: "light",
-        }),
-    ],
-  ])("%s refreshes it", async (_name, save) => {
-    expect(await save()).toEqual({ ok: true, error: null });
-    expect(revalidatePath).toHaveBeenCalledWith("/");
+  it("is recorded after the write, then everything is refreshed", async () => {
+    // the deletes end in a redirect, which throws
+    if (name === "deleteBrew" || name === "removeBean")
+      await expect(run()).rejects.toEqual(toCoffee);
+    else expect(await run()).toEqual({ ok: true, error: null });
+
+    expect(recordChange).toHaveBeenCalledOnce();
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/", "layout");
+    expect(query).toHaveBeenCalledBefore(vi.mocked(recordChange));
+    expect(recordChange).toHaveBeenCalledBefore(vi.mocked(revalidatePath));
   });
 
-  it("deleteBrew refreshes it", async () => {
-    await expect(deleteBrew(id)).rejects.toEqual(toCoffee);
-    expect(revalidatePath).toHaveBeenCalledWith("/");
+  it("is not recorded when the write fails", async () => {
+    query.mockRejectedValue(new CoffeeLogWriteError("fetch failed"));
+    expect(await run()).toMatchObject({ ok: false });
+    expect(recordChange).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 
