@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { pickTags } from "./format";
+import { formatPrice, pickTags } from "./format";
+
+describe("formatPrice", () => {
+  it("shows centavos only when there are some", () => {
+    expect(formatPrice(180)).toBe("P180");
+    expect(formatPrice(180.5)).toBe("P180.50");
+  });
+});
 
 describe("pickTags", () => {
   const names = ["nutty", "fruity", "floral", "citrus", "berry"];

@@ -24,7 +24,8 @@ export default async function BrewPage({ params }: BrewPageProps) {
     // every bean's: the form can switch the brew to another bean
     getAllBeanAggregates(),
   ]);
-  if (!log) notFound();
+  // Cups get their own form in the next PR; until then the app can't make one
+  if (!log || log.kind === "cup") notFound();
 
   // The foreign key guarantees the bean exists
   const bean = beans.find((b) => b.id === log.beanId);

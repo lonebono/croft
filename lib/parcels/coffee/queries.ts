@@ -10,7 +10,7 @@ import {
   CoffeeLog,
   NewCoffeeLog,
   BeanAggregate,
-  BrewOfTheDay,
+  CoffeeOfTheDay,
   Tag,
   CoffeeLogFilters,
 } from "./types";
@@ -185,12 +185,12 @@ const getOrCreateTagIds = async (tagNames: string[]): Promise<string[]> => {
 
 // ---------- coffee logs ----------
 
-// One brew per Manila day, or null when there are none. Going by id mixes old
-// and new brews (ids are random), and counting on by one each day shows every
-// brew before any repeats.
-export const getBrewOfTheDay = async (
+// One log per Manila day, brew or cup, or null when there are none. Going by
+// id mixes old and new logs (ids are random), and counting on by one each day
+// shows every log before any repeats.
+export const getCoffeeOfTheDay = async (
   now = new Date(),
-): Promise<BrewOfTheDay | null> => {
+): Promise<CoffeeOfTheDay | null> => {
   const supabase = await createClient();
   const { count, error: countError } = await supabase
     .from(LOGS)
@@ -208,7 +208,13 @@ export const getBrewOfTheDay = async (
     .maybeSingle();
 
   if (error) throw new CoffeeLogReadError(error.message);
-  return data ? { log: mapLogRow(data), bean: mapBeanRow(data.beans) } : null;
+  if (!data) return null;
+
+  const log = mapLogRow(data);
+  if (log.kind === "cup") return { log, bean: null };
+  // The foreign key guarantees a brew's bean exists
+  if (!data.beans) throw new CoffeeLogReadError(`brew ${log.id} has no bean`);
+  return { log, bean: mapBeanRow(data.beans) };
 };
 
 // Newest first. Asks for one row more than `limit`: if it comes back, there
@@ -332,7 +338,7 @@ export const saveCoffeeLog = async (
         .select("*")
         .single()
     : inserted;
-  // bean_id is the only foreign key on a log
+  // bean_id is the only foreign key on a log, and only brews have one
   if (error?.code === FOREIGN_KEY_VIOLATION) throw new BeanDeletedError();
   if (error) throw new CoffeeLogWriteError(error.message);
 
@@ -382,12 +388,27 @@ export const deleteCoffeeLog = async (id: string): Promise<void> => {
 
 // ---------- row mappers ----------
 
+// Only the columns of the log's own kind. Changing a saved log's kind would
+// leave the other kind's columns filled, which the database refuses.
+const toKindValues = (log: NewCoffeeLog) =>
+  log.kind === "brew"
+    ? {
+        kind: log.kind,
+        bean_id: log.beanId,
+        brew_method: log.brewMethod,
+        brew_time_seconds: log.brewTimeSeconds,
+        dose_g: log.doseG,
+        output_g: log.outputG,
+      }
+    : {
+        kind: log.kind,
+        shop: log.shop,
+        drink: log.drink,
+        price: log.price,
+      };
+
 const toLogValues = (log: NewCoffeeLog) => ({
-  bean_id: log.beanId,
-  brew_method: log.brewMethod,
-  brew_time_seconds: log.brewTimeSeconds,
-  dose_g: log.doseG,
-  output_g: log.outputG,
+  ...toKindValues(log),
   rating: log.rating,
   acidity: log.acidity,
   sweetness: log.sweetness,
@@ -412,25 +433,53 @@ type LogRow = Tables<"coffee_logs"> & {
   coffee_log_tags?: Pick<Tables<"coffee_log_tags">, "tag_id">[];
 };
 
-const mapLogRow = (row: LogRow): CoffeeLog => ({
-  id: row.id,
-  beanId: row.bean_id,
-  brewedAt: row.brewed_at,
-  brewMethod: row.brew_method,
-  brewTimeSeconds: row.brew_time_seconds,
-  doseG: row.dose_g,
-  outputG: row.output_g,
-  // generated column: always set by Postgres, but typed nullable
-  ratio: row.ratio ?? row.output_g / row.dose_g,
-  rating: row.rating,
-  acidity: row.acidity,
-  sweetness: row.sweetness,
-  body: row.body,
-  aroma: row.aroma,
-  fragrance: row.fragrance,
-  aftertaste: row.aftertaste,
-  tagIds: (row.coffee_log_tags ?? []).map((t) => t.tag_id),
-});
+// The generated types can't see the check constraint that keeps each kind
+// complete, so the nulls are ruled out here
+const mapLogRow = (row: LogRow): CoffeeLog => {
+  const shared = {
+    id: row.id,
+    brewedAt: row.brewed_at,
+    rating: row.rating,
+    acidity: row.acidity,
+    sweetness: row.sweetness,
+    body: row.body,
+    aroma: row.aroma,
+    fragrance: row.fragrance,
+    aftertaste: row.aftertaste,
+    tagIds: (row.coffee_log_tags ?? []).map((t) => t.tag_id),
+  };
+
+  if (row.kind === "cup") {
+    if (row.shop === null || row.drink === null)
+      throw new CoffeeLogReadError(`cup ${row.id} is incomplete`);
+    return {
+      ...shared,
+      kind: "cup",
+      shop: row.shop,
+      drink: row.drink,
+      price: row.price,
+    };
+  }
+
+  if (
+    row.bean_id === null ||
+    row.brew_method === null ||
+    row.dose_g === null ||
+    row.output_g === null
+  )
+    throw new CoffeeLogReadError(`brew ${row.id} is incomplete`);
+  return {
+    ...shared,
+    kind: "brew",
+    beanId: row.bean_id,
+    brewMethod: row.brew_method,
+    brewTimeSeconds: row.brew_time_seconds,
+    doseG: row.dose_g,
+    outputG: row.output_g,
+    // generated column: always set by Postgres for a brew, but typed nullable
+    ratio: row.ratio ?? row.output_g / row.dose_g,
+  };
+};
 
 // View columns are all typed nullable; a row only exists for a bean with brews,
 // so the fallbacks never fire in practice

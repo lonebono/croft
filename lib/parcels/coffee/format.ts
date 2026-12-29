@@ -6,6 +6,11 @@ const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
 export const manilaDayNumber = (date: Date): number =>
   Math.floor((date.getTime() + MANILA_OFFSET_MS) / DAY_MS);
 
+// Pesos. The format is not final (SPEC: Deferred decisions), so every price
+// goes through here. Our font has no peso sign.
+export const formatPrice = (price: number): string =>
+  `P${Number.isInteger(price) ? price : price.toFixed(2)}`;
+
 // Up to `max` tags for a history row, plus how many were left out. The log id
 // (a random uuid) decides where the pick starts, so it varies between brews
 // but never changes for the same brew, unlike Math.random on every render.

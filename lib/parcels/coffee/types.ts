@@ -60,15 +60,12 @@ export type Bean = {
 
 export type NewBean = Omit<Bean, "id" | "createdAt">;
 
-export type CoffeeLog = {
+// What a brew and a café cup have in common
+type LogBase = {
   id: string;
-  beanId: string;
+  // for a cup: the day it was bought plus the time it was logged, so only the
+  // day means anything
   brewedAt: string;
-  brewMethod: BrewMethod;
-  brewTimeSeconds: number | null;
-  doseG: number;
-  outputG: number;
-  ratio: number;
   rating: number;
   acidity: number;
   sweetness: number;
@@ -79,14 +76,38 @@ export type CoffeeLog = {
   tagIds: string[];
 };
 
+export type BrewLog = LogBase & {
+  kind: "brew";
+  beanId: string;
+  brewMethod: BrewMethod;
+  brewTimeSeconds: number | null;
+  doseG: number;
+  outputG: number;
+  ratio: number;
+};
+
+export type CupLog = LogBase & {
+  kind: "cup";
+  shop: string;
+  drink: string;
+  // pesos
+  price: number | null;
+};
+
+// Checking `log.kind` narrows the type, so a cup's dose can't be read by
+// mistake. The database has the same rule (coffee_logs_kind_fields_check).
+export type CoffeeLog = BrewLog | CupLog;
+
 // id is included: the form generates it so a retry targets the same row
-export type NewCoffeeLog = Omit<CoffeeLog, "ratio" | "brewedAt" | "tagIds"> & {
+type NewLog<T extends LogBase> = Omit<T, "ratio" | "brewedAt" | "tagIds"> & {
   brewedAt?: string;
   tagIds?: string[];
 };
+export type NewCoffeeLog = NewLog<BrewLog> | NewLog<CupLog>;
 
-// The dashboard tile's brew, with its bean's details
-export type BrewOfTheDay = { log: CoffeeLog; bean: Bean };
+// The dashboard tile's log, with its bean's details if it is a brew
+export type CoffeeOfTheDay =
+  { log: BrewLog; bean: Bean } | { log: CupLog; bean: null };
 
 export type BeanAggregate = {
   beanId: string;
