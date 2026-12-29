@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { AppError } from "@/lib/errors";
 import { recordChange } from "@/lib/last-change/queries";
-import { BeanDeletedError } from "./errors";
+import { BeanDeletedError, CoffeeLogNotFoundError } from "./errors";
+import { moveToDay } from "./format";
 import {
   deleteBean,
   deleteCoffeeLog,
+  getCoffeeLog,
   getOrCreateBean,
   saveCoffeeLog,
   updateBean,
@@ -16,19 +18,21 @@ import {
 import {
   beanIdSchema,
   logIdSchema,
-  newBrewSchema,
+  newLogSchema,
   updateBeanSchema,
-  type NewBrew,
-  type NewBrewInput,
+  type NewLog,
+  type NewLogInput,
   type UpdateBeanInput,
 } from "./schemas";
+import type { NewCoffeeLog } from "./types";
 
-export type LogBrewResult = { ok: boolean; error: string | null };
-export type EditBeanResult = LogBrewResult;
-export type DeleteResult = LogBrewResult;
+export type SaveResult = { ok: boolean; error: string | null };
+export type DeleteResult = SaveResult;
 
 // Not exported: every export of a "use server" file is a public endpoint
-const resolveBeanId = async (bean: NewBrew["bean"]): Promise<string> => {
+const resolveBeanId = async (
+  bean: Extract<NewLog, { kind: "brew" }>["bean"],
+): Promise<string> => {
   if (bean.kind === "existing") return bean.id;
   const { id } = await getOrCreateBean({
     name: bean.name,
@@ -37,6 +41,20 @@ const resolveBeanId = async (bean: NewBrew["bean"]): Promise<string> => {
     roastProfile: bean.roastProfile,
   });
   return id;
+};
+
+// The one place where saving splits by kind. `loggedAt` gives a cup its time
+// of day; a brew's date is set by the database.
+const toCoffeeLog = async (
+  entry: NewLog,
+  loggedAt: () => Promise<Date>,
+): Promise<NewCoffeeLog> => {
+  if (entry.kind === "brew") {
+    const { bean, ...log } = entry;
+    return { ...log, beanId: await resolveBeanId(bean) };
+  }
+  const { day, ...log } = entry;
+  return { ...log, brewedAt: moveToDay(await loggedAt(), day).toISOString() };
 };
 
 // Every successful action ends here, before any redirect(). The date sits in
@@ -49,16 +67,15 @@ const finishSave = async (): Promise<void> => {
 
 // The `input` type checks the form at compile time only. A Server Action is a
 // public POST endpoint, so anything can arrive here: safeParse is the real gate.
-export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
-  const parsed = newBrewSchema.safeParse(input);
+export const logCoffee = async (input: NewLogInput): Promise<SaveResult> => {
+  const parsed = newLogSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };
   }
-  const { bean, tagNames, ...log } = parsed.data;
 
   try {
-    const beanId = await resolveBeanId(bean);
-    await saveCoffeeLog({ ...log, kind: "brew", beanId }, tagNames);
+    const log = await toCoffeeLog(parsed.data, async () => new Date());
+    await saveCoffeeLog(log, parsed.data.tagNames);
   } catch (err) {
     // drops the deleted bean from the open form's picker; typed values stay
     if (err instanceof BeanDeletedError) revalidatePath("/coffee/new");
@@ -72,21 +89,27 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
   return { ok: true, error: null };
 };
 
-// Same input as logBrew; here `id` is the brew being edited
-export const updateBrew = async (
-  input: NewBrewInput,
-): Promise<LogBrewResult> => {
-  const parsed = newBrewSchema.safeParse(input);
+// Same input as logCoffee; here `id` is the log being edited
+export const updateCoffee = async (input: NewLogInput): Promise<SaveResult> => {
+  const parsed = newLogSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };
   }
-  const { bean, tagNames, ...log } = parsed.data;
+  const { id, tagNames } = parsed.data;
+
+  // Read from the database, not sent by the form: after a save whose reply got
+  // lost, the form's idea of the saved day would be out of date
+  const getLoggedAt = async (): Promise<Date> => {
+    const saved = await getCoffeeLog(id);
+    if (!saved) throw new CoffeeLogNotFoundError(id);
+    return new Date(saved.brewedAt);
+  };
 
   try {
-    const beanId = await resolveBeanId(bean);
-    await updateCoffeeLog({ ...log, kind: "brew", beanId }, tagNames);
+    const log = await toCoffeeLog(parsed.data, getLoggedAt);
+    await updateCoffeeLog(log, tagNames);
   } catch (err) {
-    if (err instanceof BeanDeletedError) revalidatePath(`/coffee/${log.id}`);
+    if (err instanceof BeanDeletedError) revalidatePath(`/coffee/${id}`);
     if (err instanceof AppError) return { ok: false, error: err.message };
     throw err;
   }
@@ -95,9 +118,7 @@ export const updateBrew = async (
   return { ok: true, error: null };
 };
 
-export const editBean = async (
-  input: UpdateBeanInput,
-): Promise<EditBeanResult> => {
+export const editBean = async (input: UpdateBeanInput): Promise<SaveResult> => {
   const parsed = updateBeanSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };
@@ -120,7 +141,7 @@ export const editBean = async (
 // so it could show "not found" before the form navigates away. `replace` keeps
 // the Back button from returning to the deleted page.
 // redirect() throws, so it has to stay outside the try.
-export const deleteBrew = async (id: string): Promise<DeleteResult> => {
+export const deleteCoffee = async (id: string): Promise<DeleteResult> => {
   const parsed = logIdSchema.safeParse(id);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };

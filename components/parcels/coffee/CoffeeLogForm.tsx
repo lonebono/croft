@@ -4,181 +4,155 @@
 import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { TickRow } from "./TickRow";
-import { BeanCombobox } from "./BeanCombobox";
-import { BeanFields } from "./BeanFields";
-import { BrewComparison } from "./BrewComparison";
-import { TagInput } from "./TagInput";
-import { ChoiceGroup } from "./ChoiceGroup";
-import { DeleteControl } from "./DeleteControl";
-import { NumberStepper } from "./NumberStepper";
 import {
-  Bean,
-  BeanAggregate,
-  BrewLog,
-  BrewMethod,
-  Tag,
-  BREW_METHODS,
-} from "@/lib/parcels/coffee/types";
-// type-only import: erased at build time, so zod stays out of the bundle
-import type { NewBrewInput } from "@/lib/parcels/coffee/schemas";
-import {
-  deleteBrew,
-  logBrew,
-  updateBrew,
+  deleteCoffee,
+  logCoffee,
+  updateCoffee,
   type DeleteResult,
-  type LogBrewResult,
+  type SaveResult,
 } from "@/lib/parcels/coffee/actions";
+import {
+  isScored,
+  NO_SCORES,
+  toBrewDraft,
+  toBrewInput,
+  toCupDraft,
+  toCupInput,
+} from "@/lib/parcels/coffee/drafts";
+// type-only import: erased at build time, so zod stays out of the bundle
+import type { NewLogInput } from "@/lib/parcels/coffee/schemas";
+import {
+  COFFEE_KINDS,
+  SCORES,
+  type Bean,
+  type BeanAggregate,
+  type BrewLog,
+  type CoffeeKind,
+  type CupLog,
+  type CupSuggestions,
+  type Scores,
+  type Tag,
+} from "@/lib/parcels/coffee/types";
+import { BrewComparison } from "./BrewComparison";
+import { BrewFields } from "./BrewFields";
+import { ChoiceGroup } from "./ChoiceGroup";
+import { CupFields } from "./CupFields";
+import { DeleteControl } from "./DeleteControl";
+import { ScoreCharts } from "./ScoreCharts";
+import { TagInput } from "./TagInput";
+import { TickRow } from "./TickRow";
 
-// A saved brew with the names the form shows (the log itself has ids only)
-export type EditableBrew = {
-  log: BrewLog;
-  beanName: string;
+// A saved log, with what the form shows but the log itself doesn't hold
+export type EditableLog = {
   // already formatted by the server: the browser could format it differently
-  brewedAtText: string;
+  dateText: string;
   tagNames: string[];
-  // every bean's average, so the chart can follow a change of bean
-  aggregates: BeanAggregate[];
-};
+} & (
+  | {
+      kind: "brew";
+      log: BrewLog;
+      // every bean's average, so the chart can follow a change of bean
+      aggregates: BeanAggregate[];
+    }
+  | { kind: "cup"; log: CupLog; day: string }
+);
 
 type CoffeeLogFormProps = {
   beans: Bean[];
   tags: Tag[];
-  // set to edit this brew instead of logging a new one
-  brew?: EditableBrew;
+  suggestions: CupSuggestions;
+  // in Manila, like "2026-12-27"
+  today: string;
+  // set to edit this log instead of adding a new one
+  saved?: EditableLog;
 };
 
-export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
+export const CoffeeLogForm = ({
+  beans,
+  tags,
+  suggestions,
+  today,
+  saved,
+}: CoffeeLogFormProps) => {
   const router = useRouter();
-  const log = brew?.log;
 
   // The log's primary key. Kept until a save succeeds, so retrying after a
-  // failure updates the same row instead of adding a second brew
-  const [logId, setLogId] = useState(() => log?.id ?? crypto.randomUUID());
-
-  // existing bean (id only) or a new-bean draft; null until one is picked
-  const [bean, setBean] = useState<NewBrewInput["bean"] | null>(
-    log ? { kind: "existing", id: log.beanId } : null,
+  // failure updates the same row instead of adding a second one
+  const [logId, setLogId] = useState(
+    () => saved?.log.id ?? crypto.randomUUID(),
   );
 
-  const [brewMethod, setBrewMethod] = useState<BrewMethod>(
-    log?.brewMethod ?? "espresso",
+  // Fixed once saved: the database refuses a log that changes kind
+  const [kind, setKind] = useState<CoffeeKind>(saved?.kind ?? "brew");
+  // One draft per kind, so switching back and forth loses nothing
+  const [brew, setBrew] = useState(() =>
+    toBrewDraft(saved?.kind === "brew" ? saved.log : undefined),
   );
-  const [brewTimeSeconds, setBrewTimeSeconds] = useState(
-    log?.brewTimeSeconds?.toString() ?? "",
-  );
-  const [doseG, setDoseG] = useState(log?.doseG.toString() ?? "");
-  const [outputG, setOutputG] = useState(log?.outputG.toString() ?? "");
-
-  const [rating, setRating] = useState<number | null>(log?.rating ?? null);
-  const [acidity, setAcidity] = useState<number | null>(log?.acidity ?? null);
-  const [sweetness, setSweetness] = useState<number | null>(
-    log?.sweetness ?? null,
-  );
-  const [body, setBody] = useState<number | null>(log?.body ?? null);
-  const [aroma, setAroma] = useState<number | null>(log?.aroma ?? null);
-  const [fragrance, setFragrance] = useState<number | null>(
-    log?.fragrance ?? null,
-  );
-  const [aftertaste, setAftertaste] = useState<number | null>(
-    log?.aftertaste ?? null,
+  const [cup, setCup] = useState(() =>
+    saved?.kind === "cup"
+      ? toCupDraft(saved.day, saved.log)
+      : toCupDraft(today),
   );
 
-  const [tagNames, setTagNames] = useState<string[]>(brew?.tagNames ?? []);
+  const [scores, setScores] = useState<Scores<number | null>>(
+    saved?.log ?? NO_SCORES,
+  );
+  const [tagNames, setTagNames] = useState<string[]>(saved?.tagNames ?? []);
   const [error, setError] = useState<string | null>(null);
   // isPending stays true until the async transition (the action call) settles
   const [isPending, startTransition] = useTransition();
 
-  const metrics = [
-    rating,
-    acidity,
-    sweetness,
-    body,
-    aroma,
-    fragrance,
-    aftertaste,
-  ];
-
-  // UX only: the server re-checks everything in newBrewSchema
-  const hasValidBean =
-    bean?.kind === "existing" ||
-    (bean?.kind === "new" &&
-      bean.name.trim().length > 0 &&
-      bean.roaster.trim().length > 0);
-
-  const doseValue = Number(doseG);
-  const outputValue = Number(outputG);
-  const hasValidMeasurements =
-    doseG.trim().length > 0 &&
-    outputG.trim().length > 0 &&
-    doseValue > 0 &&
-    outputValue > 0;
-
-  const canSubmit =
-    hasValidBean &&
-    hasValidMeasurements &&
-    metrics.every((m) => m !== null) &&
-    !isPending;
+  const details = kind === "brew" ? toBrewInput(brew) : toCupInput(cup);
+  const canSubmit = details !== null && isScored(scores) && !isPending;
 
   const handleSubmit = () => {
     setError(null);
-    if (!canSubmit || !bean) return;
+    if (!details || !isScored(scores) || isPending) return;
 
     // One plain object, serialized by React into a single POST to the action
-    const payload: NewBrewInput = {
+    const payload: NewLogInput = {
+      ...details,
       id: logId,
-      bean,
-      brewMethod,
-      brewTimeSeconds: brewTimeSeconds ? Number(brewTimeSeconds) : null,
-      doseG: Number(doseG),
-      outputG: Number(outputG),
-      rating: rating!,
-      acidity: acidity!,
-      sweetness: sweetness!,
-      body: body!,
-      aroma: aroma!,
-      fragrance: fragrance!,
-      aftertaste: aftertaste!,
+      rating: scores.rating,
+      acidity: scores.acidity,
+      sweetness: scores.sweetness,
+      body: scores.body,
+      aroma: scores.aroma,
+      fragrance: scores.fragrance,
+      aftertaste: scores.aftertaste,
       tagNames,
     };
 
     startTransition(async () => {
-      let result: LogBrewResult;
+      let result: SaveResult;
       try {
-        result = await (brew ? updateBrew(payload) : logBrew(payload));
+        result = await (saved ? updateCoffee(payload) : logCoffee(payload));
       } catch {
         // Connection dropped or the server crashed. Uncaught, this would hit
         // the error boundary and unmount the form with everything typed in it
         setError(
-          brew
+          saved
             ? "couldn't confirm the save. try again."
             : "couldn't confirm the save. try again, it won't log twice.",
         );
         return;
       }
       if (!result.ok) {
-        setError(result.error ?? "failed to save brew");
+        setError(result.error ?? `failed to save ${kind}`);
         return;
       }
 
       // No reset when editing: the fields would flash empty before the history opens
-      if (brew) {
+      if (saved) {
         router.push("/coffee");
         return;
       }
 
+      // The kind stays: changing it would make the form jump before it closes
       setLogId(crypto.randomUUID());
-      setBean(null);
-      setBrewTimeSeconds("");
-      setDoseG("");
-      setOutputG("");
-      setRating(null);
-      setAcidity(null);
-      setSweetness(null);
-      setBody(null);
-      setAroma(null);
-      setFragrance(null);
-      setAftertaste(null);
+      setBrew(toBrewDraft());
+      setCup(toCupDraft(today));
+      setScores(NO_SCORES);
       setTagNames([]);
 
       // Here rather than redirect() in the action: redirect works by throwing,
@@ -192,7 +166,7 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
     startTransition(async () => {
       let result: DeleteResult;
       try {
-        result = await deleteBrew(logId);
+        result = await deleteCoffee(logId);
       } catch (err) {
         // A successful delete redirects, which arrives here as an error that
         // Next has to handle itself
@@ -200,123 +174,94 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
         setError("couldn't confirm the delete. try again.");
         return;
       }
-      setError(result.error ?? "failed to delete brew");
+      setError(result.error ?? `failed to delete ${kind}`);
     });
   };
 
-  const aggregate =
-    bean?.kind === "existing"
-      ? brew?.aggregates.find((a) => a.beanId === bean.id)
-      : undefined;
+  const beanId = brew.bean?.kind === "existing" ? brew.bean.id : null;
 
   return (
     <div
-      className={`mx-auto grid max-w-md grid-cols-1 gap-4 px-4 py-8 md:px-0 ${
-        brew
+      className={`mx-auto grid w-full max-w-md grid-cols-1 gap-4 px-4 py-8 md:px-0 ${
+        saved
           ? "lg:max-w-none lg:grid-cols-[28rem_24rem] lg:grid-rows-[auto_1fr] lg:justify-center lg:gap-x-16"
           : ""
       }`}
     >
       <div>
         <h1 className="text-lg text-[var(--text-primary)]">
-          {brew ? "Edit brew" : "New brew"}
+          {saved ? `Edit ${kind}` : "New log"}
         </h1>
-        {brew && (
+        {saved && (
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            {brew.brewedAtText}
+            {saved.dateText}
           </p>
         )}
       </div>
 
       {/* between title and fields on phones, in the second column on desktop */}
-      {brew && (
+      {saved && (
         <div className="border-t border-[var(--divider)] pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:pt-0">
-          <BrewComparison
-            scores={{
-              acidity,
-              sweetness,
-              body,
-              aroma,
-              fragrance,
-              aftertaste,
-            }}
-            rating={rating}
-            aggregate={aggregate}
-          />
+          {saved.kind === "brew" ? (
+            <BrewComparison
+              scores={scores}
+              rating={scores.rating}
+              aggregate={saved.aggregates.find((a) => a.beanId === beanId)}
+            />
+          ) : (
+            <ScoreCharts
+              scores={scores}
+              rating={scores.rating}
+              average={null}
+              legend="this cup"
+            />
+          )}
         </div>
       )}
 
       <div className="space-y-4">
-        <div className="border-t border-[var(--divider)] pt-4">
-          {/* logId changes after a save, so the key clears the typed text */}
-          <BeanCombobox
+        {!saved && (
+          <div className="border-t border-[var(--divider)] pt-4">
+            <ChoiceGroup
+              fill
+              options={COFFEE_KINDS}
+              value={kind}
+              onChange={(picked) => {
+                setKind(picked);
+                setError(null);
+              }}
+            />
+          </div>
+        )}
+
+        {kind === "brew" ? (
+          <BrewFields
+            // changes after a save, which clears the bean picker's own text
             key={logId}
+            value={brew}
+            onChange={(change) => setBrew((now) => ({ ...now, ...change }))}
             beans={beans}
-            initialQuery={brew?.beanName}
-            onSelect={(picked) =>
-              setBean(picked ? { kind: "existing", id: picked.id } : null)
-            }
-            onCreateNew={(draft) => setBean({ kind: "new", ...draft })}
           />
-
-          {/* the kind check narrows `bean`, so roaster etc. type-check below */}
-          {bean?.kind === "new" && (
-            <div className="mt-3 space-y-3 border-l-2 border-[var(--accent)] pl-3">
-              <BeanFields
-                value={bean}
-                onChange={(change) => setBean({ ...bean, ...change })}
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-3 border-t border-[var(--divider)] pt-4">
-          <ChoiceGroup
-            options={BREW_METHODS}
-            value={brewMethod}
-            onChange={setBrewMethod}
+        ) : (
+          <CupFields
+            value={cup}
+            onChange={(change) => setCup((now) => ({ ...now, ...change }))}
+            suggestions={suggestions}
+            today={today}
           />
-
-          <NumberStepper
-            placeholder="brew time (s, optional)"
-            value={brewTimeSeconds}
-            onChange={setBrewTimeSeconds}
-            step={5}
-          />
-          <NumberStepper
-            placeholder="dose (g)"
-            value={doseG}
-            onChange={setDoseG}
-            step={0.5}
-          />
-          <NumberStepper
-            placeholder="output (g)"
-            value={outputG}
-            onChange={setOutputG}
-            step={0.5}
-          />
-        </div>
+        )}
 
         <div className="border-t border-[var(--divider)] pt-4">
-          <TickRow label="rating" value={rating} onChange={setRating} />
-          <TickRow label="acidity" value={acidity} onChange={setAcidity} />
-          <TickRow
-            label="sweetness"
-            value={sweetness}
-            onChange={setSweetness}
-          />
-          <TickRow label="body" value={body} onChange={setBody} />
-          <TickRow label="aroma" value={aroma} onChange={setAroma} />
-          <TickRow
-            label="fragrance"
-            value={fragrance}
-            onChange={setFragrance}
-          />
-          <TickRow
-            label="aftertaste"
-            value={aftertaste}
-            onChange={setAftertaste}
-          />
+          {SCORES.map((name) => (
+            <TickRow
+              key={name}
+              label={name}
+              value={scores[name]}
+              onChange={(value) =>
+                setScores((now) => ({ ...now, [name]: value }))
+              }
+            />
+          ))}
         </div>
 
         <div className="border-t border-[var(--divider)] pt-4">
@@ -335,7 +280,7 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
           disabled={!canSubmit}
           className="w-full border border-[var(--divider)] py-2 text-sm text-[var(--text-primary)] disabled:opacity-40 enabled:hover:border-[var(--accent)]"
         >
-          {brew ? "save changes" : "log brew"}
+          {saved ? "save changes" : `log ${kind}`}
         </button>
 
         <Link
@@ -345,10 +290,10 @@ export const CoffeeLogForm = ({ beans, tags, brew }: CoffeeLogFormProps) => {
           cancel
         </Link>
 
-        {brew && (
+        {saved && (
           <DeleteControl
-            label="delete brew"
-            question="delete this brew for good?"
+            label={`delete ${kind}`}
+            question={`delete this ${kind} for good?`}
             disabled={isPending}
             onDelete={handleDelete}
           />

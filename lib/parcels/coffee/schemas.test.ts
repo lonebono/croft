@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { newBrewSchema, type NewBrewInput, updateBeanSchema } from "./schemas";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { newLogSchema, type NewLogInput, updateBeanSchema } from "./schemas";
 
-const valid: NewBrewInput = {
+const valid: NewLogInput = {
+  kind: "brew",
   id: "8d3c1f52-0b7e-4c39-a6d4-5e9f7a2b1c80",
   bean: { kind: "existing", id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f" },
   brewMethod: "pourover",
@@ -19,17 +20,17 @@ const valid: NewBrewInput = {
 };
 
 const errorFor = (input: unknown) => {
-  const result = newBrewSchema.safeParse(input);
+  const result = newLogSchema.safeParse(input);
   return result.success ? null : result.error.issues[0].message;
 };
 
-describe("newBrewSchema", () => {
+describe("newLogSchema", () => {
   it("accepts a brew with an existing bean", () => {
-    expect(newBrewSchema.safeParse(valid).success).toBe(true);
+    expect(newLogSchema.safeParse(valid).success).toBe(true);
   });
 
   it("accepts a brew with a new bean and trims its fields", () => {
-    const result = newBrewSchema.parse({
+    const result = newLogSchema.parse({
       ...valid,
       bean: {
         kind: "new",
@@ -39,7 +40,7 @@ describe("newBrewSchema", () => {
         roastProfile: "light",
       },
     });
-    expect(result.bean).toEqual({
+    expect(result).toHaveProperty("bean", {
       kind: "new",
       name: "Kenya AA",
       roaster: "Yardstick",
@@ -102,13 +103,13 @@ describe("newBrewSchema", () => {
   });
 
   it("rejects a missing field, as a raw POST might send", () => {
-    const withoutRating: Partial<NewBrewInput> = { ...valid };
+    const withoutRating: Partial<NewLogInput> = { ...valid };
     delete withoutRating.rating;
     expect(errorFor(withoutRating)).not.toBeNull();
   });
 
   it("trims, lowercases and dedupes tags", () => {
-    const result = newBrewSchema.parse({
+    const result = newLogSchema.parse({
       ...valid,
       tagNames: ["Fruity", " fruity ", "floral"],
     });
@@ -117,6 +118,77 @@ describe("newBrewSchema", () => {
 
   it("rejects an empty tag", () => {
     expect(errorFor({ ...valid, tagNames: ["  "] })).not.toBeNull();
+  });
+});
+
+describe("newLogSchema for a cup", () => {
+  const cup = {
+    kind: "cup",
+    id: valid.id,
+    shop: " Corner Cafe ",
+    drink: " Spanish Latte",
+    price: 180,
+    day: "2026-12-29",
+    rating: 5,
+    acidity: 2,
+    sweetness: 5,
+    body: 4,
+    aroma: 4,
+    fragrance: 3,
+    aftertaste: 4,
+    tagNames: [],
+  };
+
+  beforeEach(() => {
+    // the first second of dec 29 in Manila
+    vi.useFakeTimers({ now: new Date("2026-12-28T16:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("trims both names, keeps the shop's capitals and lowercases the drink", () => {
+    expect(newLogSchema.parse(cup)).toMatchObject({
+      shop: "Corner Cafe",
+      drink: "spanish latte",
+    });
+  });
+
+  it("accepts no price, and a free cup", () => {
+    expect(errorFor({ ...cup, price: null })).toBeNull();
+    expect(errorFor({ ...cup, price: 0 })).toBeNull();
+  });
+
+  it("allows today in Manila, but not tomorrow", () => {
+    expect(errorFor(cup)).toBeNull();
+    expect(errorFor({ ...cup, day: "2026-12-30" })).toBe(
+      "day can't be in the future",
+    );
+    vi.setSystemTime(new Date("2026-12-28T15:59:59Z"));
+    expect(errorFor(cup)).toBe("day can't be in the future");
+  });
+
+  it.each([
+    [{ shop: "  " }, "shop is required"],
+    [{ drink: "" }, "drink is required"],
+    [{ price: -1 }, "price can't be negative"],
+    [{ price: NaN }, "price must be a number"],
+    [{ price: 1_000_000 }, "price must be under a million"],
+    [{ day: "2026-02-30" }, "invalid day"],
+    [{ rating: 6 }, "rating must be 1-5"],
+  ])("rejects %o", (change, message) => {
+    expect(errorFor({ ...cup, ...change })).toBe(message);
+  });
+
+  it("rejects a missing score and an unknown kind", () => {
+    expect(errorFor({ ...cup, aroma: undefined })).not.toBeNull();
+    expect(errorFor({ ...cup, kind: "tea" })).not.toBeNull();
+  });
+
+  it("drops a bean sent along with a cup", () => {
+    expect(newLogSchema.parse({ ...cup, bean: valid })).not.toHaveProperty(
+      "bean",
+    );
   });
 });
 

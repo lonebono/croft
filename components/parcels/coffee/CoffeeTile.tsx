@@ -21,7 +21,7 @@ export const CoffeeTile = ({ coffee }: CoffeeTileProps) => (
   <DashboardTile title="Coffee" href="/coffee">
     {coffee === null || coffee === "unavailable" ? (
       <p className={`text-xs text-[var(--text-muted)] ${TILE_PADDING}`}>
-        {coffee === null ? "no brews yet" : "couldn't load the brew"}
+        {coffee === null ? "nothing logged yet" : "couldn't load this"}
       </p>
     ) : (
       <LogLink {...describe(coffee)} />

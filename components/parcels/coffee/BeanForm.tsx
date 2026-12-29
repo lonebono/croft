@@ -7,7 +7,7 @@ import {
   editBean,
   removeBean,
   type DeleteResult,
-  type EditBeanResult,
+  type SaveResult,
 } from "@/lib/parcels/coffee/actions";
 import type { Bean, NewBean } from "@/lib/parcels/coffee/types";
 import { BeanFields } from "./BeanFields";
@@ -48,7 +48,7 @@ export const BeanForm = ({ bean, brewCount }: BeanFormProps) => {
   const handleSubmit = () => {
     setError(null);
     startTransition(async () => {
-      let result: EditBeanResult;
+      let result: SaveResult;
       try {
         result = await editBean({ id: bean.id, ...details });
       } catch {

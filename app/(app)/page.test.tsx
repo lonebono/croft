@@ -21,7 +21,7 @@ describe("HomePage", () => {
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
     ).toEqual(["Calendar", "Finance", "Wardrobe", "Coffee"]);
-    expect(screen.getByText("couldn't load the brew")).toBeVisible();
+    expect(screen.getByText("couldn't load this")).toBeVisible();
     expect(log).toHaveBeenCalledOnce();
     log.mockRestore();
   });

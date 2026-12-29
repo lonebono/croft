@@ -15,6 +15,7 @@ import {
   getBean,
   getCoffeeOfTheDay,
   getCoffeeLog,
+  getCupSuggestions,
   getRecentCoffeeLogs,
   saveCoffeeLog,
   updateBean,
@@ -325,6 +326,31 @@ describe("getCoffeeOfTheDay", () => {
   it("throws a read error when the database can't be reached", async () => {
     failing.add("coffee_logs.select");
     await expect(getCoffeeOfTheDay()).rejects.toThrow(CoffeeLogReadError);
+  });
+});
+
+describe("getCupSuggestions", () => {
+  it("lists each shop and drink once, latest first, without brews", async () => {
+    failing.clear();
+    const row = (day: string, shop: string, drink: string) => ({
+      id: day,
+      kind: "cup",
+      brewed_at: `2026-12-${day}`,
+      shop,
+      drink,
+    });
+    Object.assign(db, {
+      coffee_logs: [
+        row("01", "Corner Cafe", "latte"),
+        row("03", "Station Coffee", "latte"),
+        row("02", "Corner Cafe", "flat white"),
+        { ...brewColumns, id: "brew", brewed_at: "2026-12-04" },
+      ],
+    });
+    expect(await getCupSuggestions()).toEqual({
+      shops: ["Station Coffee", "Corner Cafe"],
+      drinks: ["latte", "flat white"],
+    });
   });
 });
 

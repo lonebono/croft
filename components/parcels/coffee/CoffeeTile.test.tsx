@@ -102,8 +102,8 @@ describe("CoffeeTile", () => {
   });
 
   it.each([
-    [null, "no brews yet"],
-    ["unavailable" as const, "couldn't load the brew"],
+    [null, "nothing logged yet"],
+    ["unavailable" as const, "couldn't load this"],
   ])("keeps the title link without a brew (%s)", (value, message) => {
     render(<CoffeeTile coffee={value} />);
     expect(screen.getByText(message)).toBeVisible();

@@ -29,7 +29,7 @@ export default async function CoffeePage() {
           href="/coffee/new"
           className="border border-[var(--divider)] px-3 py-1 text-sm text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--bg-raised)]"
         >
-          log brew
+          new log
         </Link>
       </div>
 

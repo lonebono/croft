@@ -30,7 +30,7 @@ export const CoffeeHistory = ({
 
       {logs.length === 0 ? (
         <p className="border-t border-[var(--divider)] py-3 text-xs text-[var(--text-muted)]">
-          no brews yet
+          nothing logged yet
         </p>
       ) : (
         <ul>

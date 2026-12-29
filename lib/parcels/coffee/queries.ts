@@ -11,6 +11,7 @@ import {
   NewCoffeeLog,
   BeanAggregate,
   CoffeeOfTheDay,
+  CupSuggestions,
   Tag,
   CoffeeLogFilters,
 } from "./types";
@@ -248,6 +249,24 @@ export const getCoffeeLog = async (id: string): Promise<CoffeeLog | null> => {
 
   if (error) throw new CoffeeLogReadError(error.message);
   return data ? mapLogRow(data) : null;
+};
+
+// Most recent first, each once
+export const getCupSuggestions = async (): Promise<CupSuggestions> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from(LOGS)
+    .select("shop, drink")
+    .eq("kind", "cup")
+    .order("brewed_at", { ascending: false });
+
+  if (error) throw new CoffeeLogReadError(error.message);
+
+  const rows = data ?? [];
+  return {
+    shops: [...new Set(rows.flatMap((row) => row.shop ?? []))],
+    drinks: [...new Set(rows.flatMap((row) => row.drink ?? []))],
+  };
 };
 
 export const getFilteredCoffeeLogs = async (

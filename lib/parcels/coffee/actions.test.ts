@@ -2,31 +2,34 @@ import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recordChange } from "@/lib/last-change/queries";
 import {
-  deleteBrew,
+  deleteCoffee,
   editBean,
-  logBrew,
+  logCoffee,
   removeBean,
-  updateBrew,
+  updateCoffee,
 } from "./actions";
 import {
   BeanDeletedError,
   BeanInUseError,
   CoffeeLogWriteError,
 } from "./errors";
+import { manilaDay, shiftDay } from "./format";
 import {
   deleteBean,
   deleteCoffeeLog,
+  getCoffeeLog,
   saveCoffeeLog,
   updateBean,
   updateCoffeeLog,
 } from "./queries";
-import type { NewBrewInput, UpdateBeanInput } from "./schemas";
+import type { NewLogInput, UpdateBeanInput } from "./schemas";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/last-change/queries", () => ({ recordChange: vi.fn() }));
 vi.mock("./queries", () => ({
   deleteBean: vi.fn(),
   deleteCoffeeLog: vi.fn(),
+  getCoffeeLog: vi.fn(),
   saveCoffeeLog: vi.fn(),
   updateBean: vi.fn(),
   updateCoffeeLog: vi.fn(),
@@ -41,8 +44,8 @@ const toCoffee = expect.objectContaining({
 
 describe.each([
   {
-    name: "deleteBrew",
-    action: deleteBrew,
+    name: "deleteCoffee",
+    action: deleteCoffee,
     query: vi.mocked(deleteCoffeeLog),
     refusal: new CoffeeLogWriteError("fetch failed"),
   },
@@ -81,7 +84,8 @@ describe.each([
   });
 });
 
-const brew: NewBrewInput = {
+const brew: NewLogInput = {
+  kind: "brew",
   id,
   bean: { kind: "existing", id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f" },
   brewMethod: "espresso",
@@ -98,6 +102,23 @@ const brew: NewBrewInput = {
   tagNames: [],
 };
 
+const cup: NewLogInput = {
+  kind: "cup",
+  id,
+  shop: "Corner Cafe",
+  drink: "latte",
+  price: 180,
+  day: "2026-12-27",
+  rating: 3,
+  acidity: 3,
+  sweetness: 3,
+  body: 3,
+  aroma: 3,
+  fragrance: 3,
+  aftertaste: 3,
+  tagNames: ["nutty"],
+};
+
 const bean: UpdateBeanInput = {
   id,
   name: "Kenya AA",
@@ -107,10 +128,10 @@ const bean: UpdateBeanInput = {
 };
 
 describe.each([
-  ["logBrew", () => logBrew(brew), vi.mocked(saveCoffeeLog)],
-  ["updateBrew", () => updateBrew(brew), vi.mocked(updateCoffeeLog)],
+  ["logCoffee", () => logCoffee(brew), vi.mocked(saveCoffeeLog)],
+  ["updateCoffee", () => updateCoffee(brew), vi.mocked(updateCoffeeLog)],
   ["editBean", () => editBean(bean), vi.mocked(updateBean)],
-  ["deleteBrew", () => deleteBrew(id), vi.mocked(deleteCoffeeLog)],
+  ["deleteCoffee", () => deleteCoffee(id), vi.mocked(deleteCoffeeLog)],
   ["removeBean", () => removeBean(id), vi.mocked(deleteBean)],
 ])("the last change date after %s", (name, run, query) => {
   beforeEach(() => {
@@ -121,7 +142,7 @@ describe.each([
 
   it("is recorded after the write, then everything is refreshed", async () => {
     // the deletes end in a redirect, which throws
-    if (name === "deleteBrew" || name === "removeBean")
+    if (name === "deleteCoffee" || name === "removeBean")
       await expect(run()).rejects.toEqual(toCoffee);
     else expect(await run()).toEqual({ ok: true, error: null });
 
@@ -141,8 +162,8 @@ describe.each([
 
 describe("saving a brew whose bean was deleted", () => {
   it.each([
-    [logBrew, vi.mocked(saveCoffeeLog), "/coffee/new"],
-    [updateBrew, vi.mocked(updateCoffeeLog), `/coffee/${id}`],
+    [logCoffee, vi.mocked(saveCoffeeLog), "/coffee/new"],
+    [updateCoffee, vi.mocked(updateCoffeeLog), `/coffee/${id}`],
   ])("says so and refreshes the picker", async (action, query, openPage) => {
     vi.mocked(revalidatePath).mockReset();
     query.mockRejectedValue(new BeanDeletedError());
@@ -152,5 +173,54 @@ describe("saving a brew whose bean was deleted", () => {
       error: "this bean was deleted. pick another",
     });
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(openPage);
+  });
+});
+
+describe("a cup's date", () => {
+  const save = vi.mocked(saveCoffeeLog);
+  const update = vi.mocked(updateCoffeeLog);
+
+  beforeEach(() => {
+    save.mockReset();
+    update.mockReset();
+    vi.mocked(getCoffeeLog).mockReset();
+  });
+
+  it("is the chosen day at the current time", async () => {
+    const now = new Date();
+    const yesterday = shiftDay(manilaDay(now), -1);
+    expect(await logCoffee({ ...cup, day: yesterday })).toMatchObject({
+      ok: true,
+    });
+
+    const [log, tagNames] = save.mock.calls[0];
+    const brewedAt = new Date(log.brewedAt!);
+    expect(manilaDay(brewedAt)).toBe(yesterday);
+    const agoMs = now.getTime() - brewedAt.getTime();
+    expect(Math.abs(agoMs - 24 * 60 * 60 * 1000)).toBeLessThan(5000);
+    expect(tagNames).toEqual(["nutty"]);
+  });
+
+  it("keeps the saved time when an edit moves the day", async () => {
+    const saved = { brewedAt: "2026-12-27T10:15:00.000Z" };
+    vi.mocked(getCoffeeLog).mockResolvedValue(saved as never);
+
+    await updateCoffee(cup);
+    await updateCoffee({ ...cup, day: "2026-12-20" });
+    expect(update.mock.calls.map(([log]) => log.brewedAt)).toEqual([
+      "2026-12-27T10:15:00.000Z",
+      "2026-12-20T10:15:00.000Z",
+    ]);
+  });
+
+  it("does not bring back a deleted cup", async () => {
+    vi.mocked(getCoffeeLog).mockResolvedValue(null);
+    expect(await updateCoffee(cup)).toMatchObject({ ok: false });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("is left to the database for a brew", async () => {
+    await logCoffee(brew);
+    expect(save.mock.calls[0][0]).not.toHaveProperty("brewedAt");
   });
 });

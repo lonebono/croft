@@ -112,8 +112,8 @@ describe("CoffeeHistory", () => {
     expect(screen.getByText("showing the latest 1")).toBeInTheDocument();
   });
 
-  it("says when there are no brews", () => {
+  it("says when nothing is logged", () => {
     render(<CoffeeHistory logs={[]} hasMore={false} beans={[]} tags={[]} />);
-    expect(screen.getByText("no brews yet")).toBeInTheDocument();
+    expect(screen.getByText("nothing logged yet")).toBeInTheDocument();
   });
 });

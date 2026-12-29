@@ -37,7 +37,7 @@ export const TagInput = ({ tags, onChange, existingTags }: TagInputProps) => {
   );
 
   const commitTag = (name: string) => {
-    // newBrewSchema lowercases too; doing it here shows what will be saved
+    // newLogSchema lowercases too; doing it here shows what will be saved
     const normalized = name.trim().toLowerCase();
     if (!normalized) return;
     if (tags.includes(normalized)) {
