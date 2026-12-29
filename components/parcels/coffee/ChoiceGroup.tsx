@@ -5,15 +5,22 @@ type ChoiceGroupProps<T extends string> = {
   options: readonly T[];
   value: T;
   onChange: (value: T) => void;
+  // the options share the full width equally
+  fill?: boolean;
 };
 
 export const ChoiceGroup = <T extends string>({
   options,
   value,
   onChange,
+  fill = false,
 }: ChoiceGroupProps<T>) => {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div
+      className={
+        fill ? "grid auto-cols-fr grid-flow-col gap-2" : "flex flex-wrap gap-2"
+      }
+    >
       {options.map((option) => (
         <button
           key={option}
