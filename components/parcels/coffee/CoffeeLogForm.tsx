@@ -15,8 +15,8 @@ import { NumberStepper } from "./NumberStepper";
 import {
   Bean,
   BeanAggregate,
+  BrewLog,
   BrewMethod,
-  CoffeeLog,
   Tag,
   BREW_METHODS,
 } from "@/lib/parcels/coffee/types";
@@ -32,7 +32,7 @@ import {
 
 // A saved brew with the names the form shows (the log itself has ids only)
 export type EditableBrew = {
-  log: CoffeeLog;
+  log: BrewLog;
   beanName: string;
   // already formatted by the server: the browser could format it differently
   brewedAtText: string;

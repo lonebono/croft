@@ -58,7 +58,7 @@ export const logBrew = async (input: NewBrewInput): Promise<LogBrewResult> => {
 
   try {
     const beanId = await resolveBeanId(bean);
-    await saveCoffeeLog({ ...log, beanId }, tagNames);
+    await saveCoffeeLog({ ...log, kind: "brew", beanId }, tagNames);
   } catch (err) {
     // drops the deleted bean from the open form's picker; typed values stay
     if (err instanceof BeanDeletedError) revalidatePath("/coffee/new");
@@ -84,7 +84,7 @@ export const updateBrew = async (
 
   try {
     const beanId = await resolveBeanId(bean);
-    await updateCoffeeLog({ ...log, beanId }, tagNames);
+    await updateCoffeeLog({ ...log, kind: "brew", beanId }, tagNames);
   } catch (err) {
     if (err instanceof BeanDeletedError) revalidatePath(`/coffee/${log.id}`);
     if (err instanceof AppError) return { ok: false, error: err.message };

@@ -103,18 +103,22 @@ export type Database = {
           acidity: number
           aftertaste: number
           aroma: number
-          bean_id: string
+          bean_id: string | null
           body: number
-          brew_method: Database["public"]["Enums"]["brew_method"]
+          brew_method: Database["public"]["Enums"]["brew_method"] | null
           brew_time_seconds: number | null
           brewed_at: string
           created_at: string
-          dose_g: number
+          dose_g: number | null
+          drink: string | null
           fragrance: number
           id: string
-          output_g: number
+          kind: Database["public"]["Enums"]["coffee_kind"]
+          output_g: number | null
+          price: number | null
           rating: number
           ratio: number | null
+          shop: string | null
           sweetness: number
         }
         ComputedFields: never
@@ -122,36 +126,44 @@ export type Database = {
           acidity: number
           aftertaste: number
           aroma: number
-          bean_id: string
+          bean_id?: string | null
           body: number
-          brew_method: Database["public"]["Enums"]["brew_method"]
+          brew_method?: Database["public"]["Enums"]["brew_method"] | null
           brew_time_seconds?: number | null
           brewed_at?: string
           created_at?: string
-          dose_g: number
+          dose_g?: number | null
+          drink?: string | null
           fragrance: number
           id?: string
-          output_g: number
+          kind?: Database["public"]["Enums"]["coffee_kind"]
+          output_g?: number | null
+          price?: number | null
           rating: number
           ratio?: never
+          shop?: string | null
           sweetness: number
         }
         Update: {
           acidity?: number
           aftertaste?: number
           aroma?: number
-          bean_id?: string
+          bean_id?: string | null
           body?: number
-          brew_method?: Database["public"]["Enums"]["brew_method"]
+          brew_method?: Database["public"]["Enums"]["brew_method"] | null
           brew_time_seconds?: number | null
           brewed_at?: string
           created_at?: string
-          dose_g?: number
+          dose_g?: number | null
+          drink?: string | null
           fragrance?: number
           id?: string
-          output_g?: number
+          kind?: Database["public"]["Enums"]["coffee_kind"]
+          output_g?: number | null
+          price?: number | null
           rating?: number
           ratio?: never
+          shop?: string | null
           sweetness?: number
         }
         Relationships: [
@@ -234,6 +246,7 @@ export type Database = {
         | "french-press"
         | "cold-brew"
         | "moka-pot"
+      coffee_kind: "brew" | "cup"
       roast_profile: "light" | "medium" | "medium-dark" | "dark"
     }
     CompositeTypes: {
@@ -374,6 +387,7 @@ export const Constants = {
         "cold-brew",
         "moka-pot",
       ],
+      coffee_kind: ["brew", "cup"],
       roast_profile: ["light", "medium", "medium-dark", "dark"],
     },
   },

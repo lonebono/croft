@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { RefreshOnReturn } from "@/components/layout/RefreshOnReturn";
 import { BeanList } from "@/components/parcels/coffee/BeanList";
-import { BrewHistory } from "@/components/parcels/coffee/BrewHistory";
+import { CoffeeHistory } from "@/components/parcels/coffee/CoffeeHistory";
 import {
   getAllBeanAggregates,
   getAllBeans,
@@ -35,7 +35,12 @@ export default async function CoffeePage() {
 
       {/* history first in the markup, so it is also first on phones */}
       <div className="grid grid-cols-1 gap-10 md:grid-cols-[2fr_1fr]">
-        <BrewHistory logs={logs} hasMore={hasMore} beans={beans} tags={tags} />
+        <CoffeeHistory
+          logs={logs}
+          hasMore={hasMore}
+          beans={beans}
+          tags={tags}
+        />
         <BeanList beans={beans} aggregates={aggregates} />
       </div>
     </main>

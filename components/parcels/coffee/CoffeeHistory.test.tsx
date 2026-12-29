@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Bean, CoffeeLog } from "@/lib/parcels/coffee/types";
-import { BrewHistory } from "./BrewHistory";
+import type { Bean, BrewLog, CupLog } from "@/lib/parcels/coffee/types";
+import { CoffeeHistory } from "./CoffeeHistory";
 
 const bean: Bean = {
   id: "bean-1",
@@ -12,7 +12,8 @@ const bean: Bean = {
   createdAt: "2026-12-01T00:00:00Z",
 };
 
-const log: CoffeeLog = {
+const log: BrewLog = {
+  kind: "brew",
   id: "3f2b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f",
   beanId: "bean-1",
   brewedAt: "2026-12-23T00:14:00Z",
@@ -31,12 +32,29 @@ const log: CoffeeLog = {
   tagIds: [],
 };
 
+const cup: CupLog = {
+  kind: "cup",
+  id: "8a1b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f",
+  brewedAt: "2025-12-27T10:00:00Z",
+  shop: "Corner Cafe",
+  drink: "spanish latte",
+  price: 180,
+  rating: 5,
+  acidity: 2,
+  sweetness: 5,
+  body: 4,
+  aroma: 4,
+  fragrance: 3,
+  aftertaste: 4,
+  tagIds: [],
+};
+
 const tags = ["a", "b", "c", "d"].map((name) => ({ id: `tag-${name}`, name }));
 
-describe("BrewHistory", () => {
+describe("CoffeeHistory", () => {
   it("shows a brew with its bean name, measurements and rating", () => {
     render(
-      <BrewHistory logs={[log]} hasMore={false} beans={[bean]} tags={[]} />,
+      <CoffeeHistory logs={[log]} hasMore={false} beans={[bean]} tags={[]} />,
     );
     expect(screen.getByText("Kenya AA")).toBeInTheDocument();
     const row = screen.getByRole("listitem");
@@ -45,9 +63,29 @@ describe("BrewHistory", () => {
     expect(screen.queryByText(/showing the latest/)).not.toBeInTheDocument();
   });
 
+  it("shows a cup with its shop, drink, day and price, without a time", () => {
+    render(<CoffeeHistory logs={[cup]} hasMore={false} beans={[]} tags={[]} />);
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent(
+      /^Corner Cafespanish latte · 5\/5dec 27, 2025 · P180$/,
+    );
+  });
+
+  it("leaves the price out of a cup without one", () => {
+    render(
+      <CoffeeHistory
+        logs={[{ ...cup, price: null }]}
+        hasMore={false}
+        beans={[]}
+        tags={[]}
+      />,
+    );
+    expect(screen.getByRole("listitem")).toHaveTextContent(/dec 27, 2025$/);
+  });
+
   it("links each brew to its page", () => {
     render(
-      <BrewHistory logs={[log]} hasMore={false} beans={[bean]} tags={[]} />,
+      <CoffeeHistory logs={[log]} hasMore={false} beans={[bean]} tags={[]} />,
     );
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
@@ -57,7 +95,7 @@ describe("BrewHistory", () => {
 
   it("counts the tags it leaves out", () => {
     render(
-      <BrewHistory
+      <CoffeeHistory
         logs={[{ ...log, tagIds: tags.map((tag) => tag.id) }]}
         hasMore={false}
         beans={[bean]}
@@ -70,12 +108,12 @@ describe("BrewHistory", () => {
   });
 
   it("says when older brews are left out", () => {
-    render(<BrewHistory logs={[log]} hasMore beans={[bean]} tags={[]} />);
+    render(<CoffeeHistory logs={[log]} hasMore beans={[bean]} tags={[]} />);
     expect(screen.getByText("showing the latest 1")).toBeInTheDocument();
   });
 
   it("says when there are no brews", () => {
-    render(<BrewHistory logs={[]} hasMore={false} beans={[]} tags={[]} />);
+    render(<CoffeeHistory logs={[]} hasMore={false} beans={[]} tags={[]} />);
     expect(screen.getByText("no brews yet")).toBeInTheDocument();
   });
 });

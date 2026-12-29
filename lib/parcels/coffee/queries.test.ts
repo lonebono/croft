@@ -13,14 +13,14 @@ import {
   deleteBean,
   deleteCoffeeLog,
   getBean,
-  getBrewOfTheDay,
+  getCoffeeOfTheDay,
   getCoffeeLog,
   getRecentCoffeeLogs,
   saveCoffeeLog,
   updateBean,
   updateCoffeeLog,
 } from "./queries";
-import type { NewCoffeeLog } from "./types";
+import type { BrewLog, CupLog } from "./types";
 
 // ---------- in-memory Supabase ----------
 // Covers only the calls the functions under test make. It checks our sequencing, not
@@ -31,6 +31,15 @@ type Result = {
   data: unknown;
   count?: number;
   error: { code: string; message: string } | null;
+};
+
+// The columns the check constraint requires of every brew
+const brewColumns = {
+  kind: "brew",
+  bean_id: "bean-1",
+  brew_method: "espresso",
+  dose_g: 18,
+  output_g: 36,
 };
 
 const { db, failing } = vi.hoisted(() => ({
@@ -131,7 +140,9 @@ class FakeQuery {
 
     const hasMissingBean =
       this.table === "coffee_logs" &&
-      this.rows.some((row) => !db.beans.some((b) => b.id === row.bean_id));
+      this.rows.some(
+        (row) => row.bean_id && !db.beans.some((b) => b.id === row.bean_id),
+      );
     if (hasMissingBean)
       return { data: null, error: { code: "23503", message: "no bean" } };
 
@@ -195,7 +206,8 @@ vi.mock("@/lib/supabase/server", () => ({
 
 // ---------- tests ----------
 
-const log: NewCoffeeLog = {
+const log: Omit<BrewLog, "ratio" | "brewedAt" | "tagIds"> = {
+  kind: "brew",
   id: "log-1",
   beanId: "bean-1",
   brewMethod: "pourover",
@@ -211,6 +223,22 @@ const log: NewCoffeeLog = {
   aftertaste: 3,
 };
 
+const cup: Omit<CupLog, "tagIds"> = {
+  kind: "cup",
+  id: "log-2",
+  brewedAt: "2026-12-27T10:00:00Z",
+  shop: "Corner Cafe",
+  drink: "spanish latte",
+  price: 180,
+  rating: 5,
+  acidity: 2,
+  sweetness: 5,
+  body: 4,
+  aroma: 4,
+  fragrance: 3,
+  aftertaste: 4,
+};
+
 const linkedTagNames = () =>
   db.coffee_log_tags.map(
     (link) => db.tags.find((tag) => tag.id === link.tag_id)?.name,
@@ -220,6 +248,7 @@ describe("getRecentCoffeeLogs", () => {
   beforeEach(() => {
     failing.clear();
     const row = (id: string, day: string) => ({
+      ...brewColumns,
       id,
       brewed_at: `2026-12-${day}T00:00:00Z`,
       ratio: 2,
@@ -242,20 +271,38 @@ describe("getRecentCoffeeLogs", () => {
   });
 });
 
-describe("getBrewOfTheDay", () => {
+describe("getCoffeeOfTheDay", () => {
   const bean = { id: "bean-1", name: "Kenya AA" };
   const brewOn = async (date: string) =>
-    (await getBrewOfTheDay(new Date(date)))?.log.id;
+    (await getCoffeeOfTheDay(new Date(date)))?.log.id;
 
   beforeEach(() => {
     failing.clear();
     Object.assign(db, {
-      coffee_logs: ["b", "c", "a"].map((id) => ({ id, ratio: 2, beans: bean })),
+      coffee_logs: ["b", "c", "a"].map((id) => ({
+        ...brewColumns,
+        id,
+        ratio: 2,
+        beans: bean,
+      })),
     });
   });
 
   it("returns the brew with its bean", async () => {
-    expect(await getBrewOfTheDay()).toMatchObject({ bean, log: { ratio: 2 } });
+    expect(await getCoffeeOfTheDay()).toMatchObject({
+      bean,
+      log: { ratio: 2 },
+    });
+  });
+
+  it("can land on a cup, which has no bean", async () => {
+    db.coffee_logs = [
+      { id: "cup", kind: "cup", shop: "Corner Cafe", drink: "latte" },
+    ];
+    expect(await getCoffeeOfTheDay()).toMatchObject({
+      bean: null,
+      log: { kind: "cup", shop: "Corner Cafe", drink: "latte" },
+    });
   });
 
   it("keeps one brew all day and changes at midnight in Manila", async () => {
@@ -272,12 +319,12 @@ describe("getBrewOfTheDay", () => {
 
   it("returns null when there are no brews", async () => {
     db.coffee_logs = [];
-    expect(await getBrewOfTheDay()).toBeNull();
+    expect(await getCoffeeOfTheDay()).toBeNull();
   });
 
   it("throws a read error when the database can't be reached", async () => {
     failing.add("coffee_logs.select");
-    await expect(getBrewOfTheDay()).rejects.toThrow(CoffeeLogReadError);
+    await expect(getCoffeeOfTheDay()).rejects.toThrow(CoffeeLogReadError);
   });
 });
 
@@ -306,6 +353,22 @@ describe("saveCoffeeLog", () => {
     expect(db.coffee_logs).toHaveLength(1);
     expect(db.coffee_logs[0].rating).toBe(4);
     expect(linkedTagNames()).toEqual(["floral", "nutty"]);
+  });
+
+  it("saves a cup without any brew columns, once even when retried", async () => {
+    await saveCoffeeLog(cup, ["nutty"]);
+    await saveCoffeeLog({ ...cup, rating: 4 }, ["sweet"]);
+
+    expect(db.coffee_logs).toHaveLength(1);
+    expect(db.coffee_logs[0]).toMatchObject({
+      kind: "cup",
+      shop: "Corner Cafe",
+      price: 180,
+      rating: 4,
+      brewed_at: "2026-12-27T10:00:00Z",
+    });
+    expect(db.coffee_logs[0]).not.toHaveProperty("bean_id");
+    expect(linkedTagNames()).toEqual(["sweet"]);
   });
 
   it("clears the tags when the second save has none", async () => {
@@ -432,6 +495,17 @@ describe("getCoffeeLog", () => {
 
     expect(await getCoffeeLog("log-1")).toMatchObject({ id: "log-1" });
     expect(await getCoffeeLog("log-2")).toBeNull();
+  });
+});
+
+describe("reading an incomplete row", () => {
+  it.each([
+    ["brew", { ...brewColumns, dose_g: null }],
+    ["cup", { kind: "cup", shop: null, drink: "latte" }],
+  ])("throws for a %s the database should have refused", async (_kind, row) => {
+    failing.clear();
+    Object.assign(db, { coffee_logs: [{ ...row, id: "log-1" }] });
+    await expect(getCoffeeLog("log-1")).rejects.toThrow(/incomplete/);
   });
 });
 

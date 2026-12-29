@@ -1,19 +1,19 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CoffeeLogReadError } from "@/lib/parcels/coffee/errors";
-import { getBrewOfTheDay } from "@/lib/parcels/coffee/queries";
+import { getCoffeeOfTheDay } from "@/lib/parcels/coffee/queries";
 import { HomePage } from "./page";
 
-vi.mock("@/lib/parcels/coffee/queries", () => ({ getBrewOfTheDay: vi.fn() }));
+vi.mock("@/lib/parcels/coffee/queries", () => ({ getCoffeeOfTheDay: vi.fn() }));
 
 describe("HomePage", () => {
   beforeEach(() => {
-    vi.mocked(getBrewOfTheDay).mockReset();
+    vi.mocked(getCoffeeOfTheDay).mockReset();
   });
 
   it("still shows every tile when the brew can't be read", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(getBrewOfTheDay).mockRejectedValue(
+    vi.mocked(getCoffeeOfTheDay).mockRejectedValue(
       new CoffeeLogReadError("fetch failed"),
     );
     render(await HomePage());
@@ -28,7 +28,7 @@ describe("HomePage", () => {
 
   it("lets an unexpected error through", async () => {
     const bug = new TypeError("bug");
-    vi.mocked(getBrewOfTheDay).mockRejectedValue(bug);
+    vi.mocked(getCoffeeOfTheDay).mockRejectedValue(bug);
     await expect(HomePage()).rejects.toBe(bug);
   });
 });

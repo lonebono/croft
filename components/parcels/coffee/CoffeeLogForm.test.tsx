@@ -205,6 +205,7 @@ describe("CoffeeLogForm editing a brew", () => {
   // every value differs from the form's defaults, so a missed one shows up
   const brew: EditableBrew = {
     log: {
+      kind: "brew",
       id: "9a1b8c1e-7d4a-4e6b-9c0d-1a2b3c4d5e6f",
       beanId: bean.id,
       brewedAt: "2026-12-23T00:14:00Z",
