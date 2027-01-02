@@ -79,7 +79,9 @@ export const ClothingForm = ({
         setError(result.error ?? "failed to save item");
         return;
       }
-      onSaved();
+      // React forgets the transition after an await. Without a new one, the
+      // card would show before the saved values arrive, with the old ones in it
+      startTransition(onSaved);
     });
   };
 

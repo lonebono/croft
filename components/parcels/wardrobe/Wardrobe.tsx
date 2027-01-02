@@ -74,7 +74,8 @@ export const Wardrobe = ({ items, today }: WardrobeProps) => {
         setError(result.error ?? "something went wrong");
         return;
       }
-      onDone?.();
+      // a new transition, so this shows together with the saved data
+      if (onDone) startTransition(onDone);
     });
   };
 
