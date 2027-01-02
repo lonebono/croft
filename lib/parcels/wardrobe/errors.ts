@@ -21,3 +21,25 @@ export class ClothingNotFoundError extends AppError {
     this.name = "ClothingNotFoundError";
   }
 }
+
+export class OutfitReadError extends AppError {
+  constructor(cause: string) {
+    super(`failed to read outfits: ${cause}`, "OUTFIT_READ");
+    this.name = "OutfitReadError";
+  }
+}
+
+export class OutfitWriteError extends AppError {
+  constructor(cause: string) {
+    super(`failed to save outfits: ${cause}`, "OUTFIT_WRITE");
+    this.name = "OutfitWriteError";
+  }
+}
+
+// The message is shown to me; the cause is only for the server log
+export class StylistError extends AppError {
+  constructor(message: string, cause?: unknown) {
+    super(message, "STYLIST", cause);
+    this.name = "StylistError";
+  }
+}

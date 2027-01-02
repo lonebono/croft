@@ -278,3 +278,27 @@ export type ClothingItem = {
 
 // id is included: the form generates it so a retry targets the same row
 export type NewClothingItem = Omit<ClothingItem, "awaySince">;
+
+// An idea from the stylist, as saved. The pieces may since have been deleted
+// or sent to the laundry: see findOutfitOfTheDay().
+export type Outfit = {
+  id: string;
+  vibe: string;
+  scene: string;
+  itemIds: string[];
+  createdAt: string;
+};
+export type NewOutfit = Pick<Outfit, "vibe" | "scene" | "itemIds">;
+
+// Every piece exists and is home, in head to toe order
+export type OutfitOfTheDay = Pick<Outfit, "vibe" | "scene"> & {
+  pieces: ClothingItem[];
+};
+
+export type TodaysOutfit = {
+  // null when no saved idea can be worn right now
+  outfit: OutfitOfTheDay | null;
+  hasIdeas: boolean;
+  // old or used up, and there are clothes to make new ones from
+  needsIdeas: boolean;
+};

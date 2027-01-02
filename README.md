@@ -42,6 +42,7 @@ Ordnance Survey map meets ledger book. No SaaS patterns, no badges, status dots,
 - Custom error classes, no raw `throw new Error()`
 - `const`/`let` only
 - Prettier-formatted
+- Saves are Server Actions. Slow calls to outside services use a route handler, because a browser runs its Server Actions one at a time and the rest would wait (see `app/(app)/wardrobe/ideas/route.ts`)
 
 ## Setup
 

@@ -244,6 +244,34 @@ export type Database = {
         }
         Relationships: []
       }
+      outfits: {
+        Row: {
+          batch_id: string
+          created_at: string
+          id: string
+          item_ids: string[]
+          scene: string
+          vibe: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          created_at?: string
+          id?: string
+          item_ids: string[]
+          scene: string
+          vibe: string
+        }
+        Update: {
+          batch_id?: string
+          created_at?: string
+          id?: string
+          item_ids?: string[]
+          scene?: string
+          vibe?: string
+        }
+        Relationships: []
+      }
       tags: {
         Row: {
           id: string

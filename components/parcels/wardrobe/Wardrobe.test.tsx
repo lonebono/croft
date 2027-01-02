@@ -83,7 +83,7 @@ const jeans: ClothingItem = {
 };
 
 const setup = (items = [polo, jeans]) =>
-  render(<Wardrobe items={items} today={today} />);
+  render(<Wardrobe items={items} today={today} aside={null} />);
 const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
 const dialog = () => screen.getByRole("dialog");
