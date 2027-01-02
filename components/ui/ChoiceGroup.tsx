@@ -3,10 +3,15 @@
 
 type ChoiceGroupProps<T extends string> = {
   options: readonly T[];
-  value: T;
+  // null while nothing is picked
+  value: T | null;
   onChange: (value: T) => void;
   // the options share the full width equally
   fill?: boolean;
+  // names the group for screen readers, when a visible label sits beside it
+  label?: string;
+  // drawn before an option's text
+  renderMarker?: (option: T) => React.ReactNode;
 };
 
 export const ChoiceGroup = <T extends string>({
@@ -14,9 +19,13 @@ export const ChoiceGroup = <T extends string>({
   value,
   onChange,
   fill = false,
+  label,
+  renderMarker,
 }: ChoiceGroupProps<T>) => {
   return (
     <div
+      role={label ? "group" : undefined}
+      aria-label={label}
       className={
         fill ? "grid auto-cols-fr grid-flow-col gap-2" : "flex flex-wrap gap-2"
       }
@@ -33,6 +42,7 @@ export const ChoiceGroup = <T extends string>({
               : "border-[var(--divider)] text-[var(--text-muted)]"
           }`}
         >
+          {renderMarker?.(option)}
           {option}
         </button>
       ))}

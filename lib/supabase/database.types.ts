@@ -67,6 +67,58 @@ export type Database = {
         }
         Relationships: []
       }
+      clothing_items: {
+        Row: {
+          away_since: string | null
+          brand: string | null
+          colour: string
+          created_at: string
+          fit: string | null
+          id: string
+          kind: string
+          length: string | null
+          material: string | null
+          name: string
+          pattern: string | null
+          size: string | null
+          sleeve: string | null
+          type: Database["public"]["Enums"]["clothing_type"]
+        }
+        ComputedFields: never
+        Insert: {
+          away_since?: string | null
+          brand?: string | null
+          colour: string
+          created_at?: string
+          fit?: string | null
+          id?: string
+          kind: string
+          length?: string | null
+          material?: string | null
+          name: string
+          pattern?: string | null
+          size?: string | null
+          sleeve?: string | null
+          type: Database["public"]["Enums"]["clothing_type"]
+        }
+        Update: {
+          away_since?: string | null
+          brand?: string | null
+          colour?: string
+          created_at?: string
+          fit?: string | null
+          id?: string
+          kind?: string
+          length?: string | null
+          material?: string | null
+          name?: string
+          pattern?: string | null
+          size?: string | null
+          sleeve?: string | null
+          type?: Database["public"]["Enums"]["clothing_type"]
+        }
+        Relationships: []
+      }
       coffee_log_tags: {
         Row: {
           coffee_log_id: string
@@ -246,6 +298,13 @@ export type Database = {
         | "french-press"
         | "cold-brew"
         | "moka-pot"
+      clothing_type:
+        | "top"
+        | "bottom"
+        | "shoes"
+        | "layer"
+        | "headwear"
+        | "accessory"
       coffee_kind: "brew" | "cup"
       roast_profile: "light" | "medium" | "medium-dark" | "dark"
     }
@@ -386,6 +445,14 @@ export const Constants = {
         "french-press",
         "cold-brew",
         "moka-pot",
+      ],
+      clothing_type: [
+        "top",
+        "bottom",
+        "shoes",
+        "layer",
+        "headwear",
+        "accessory",
       ],
       coffee_kind: ["brew", "cup"],
       roast_profile: ["light", "medium", "medium-dark", "dark"],

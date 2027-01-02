@@ -23,6 +23,33 @@
   --highlight: #c97b54; /* warm copper: values, emphasis */
   --status-surveyed: #8a8a82; /* muted grey */
 
+  /* Clothes, one per name in COLOURS (lib/parcels/wardrobe/types.ts). They
+     describe real things, so themes don't override them */
+  --cloth-white: #f2f1ec;
+  --cloth-cream: #e9e0c8;
+  --cloth-beige: #d3c1a1;
+  --cloth-khaki: #b9a27c;
+  --cloth-tan: #b07d4f;
+  --cloth-brown: #6b4a32;
+  --cloth-light-grey: #b8b9bb;
+  --cloth-grey: #77787c;
+  --cloth-charcoal: #3c3d40;
+  --cloth-black: #111111;
+  --cloth-navy: #2c3a55;
+  --cloth-blue: #3f6aa8;
+  --cloth-light-blue: #9dbbd8;
+  --cloth-teal: #2f7478;
+  --cloth-green: #3f7350;
+  --cloth-olive: #55663f;
+  --cloth-sage: #9dab8c;
+  --cloth-yellow: #d8b548;
+  --cloth-orange: #c96f34;
+  --cloth-red: #b23a35;
+  --cloth-burgundy: #6e2833;
+  --cloth-pink: #d9a0a8;
+  --cloth-purple: #6a5088;
+  --cloth-lavender: #b3a6cf;
+
   --font-display: var(--font-roboto-slab);
   --font-mono: var(--font-jetbrains-mono);
 }
