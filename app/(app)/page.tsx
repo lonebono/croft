@@ -26,7 +26,7 @@ export const HomePage = async () => {
       <DashboardGrid
         finance={<DashboardTile title="Finance" />}
         calendar={<DashboardTile title="Calendar" />}
-        wardrobe={<DashboardTile title="Wardrobe" />}
+        wardrobe={<DashboardTile title="Wardrobe" href="/wardrobe" />}
         coffee={<CoffeeTile coffee={coffee} />}
       />
     </>
