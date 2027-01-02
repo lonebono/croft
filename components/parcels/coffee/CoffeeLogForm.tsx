@@ -4,12 +4,13 @@
 import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
+import { DeleteControl } from "@/components/ui/DeleteControl";
+import type { DeleteResult, SaveResult } from "@/lib/last-change/types";
 import {
   deleteCoffee,
   logCoffee,
   updateCoffee,
-  type DeleteResult,
-  type SaveResult,
 } from "@/lib/parcels/coffee/actions";
 import {
   isScored,
@@ -35,9 +36,7 @@ import {
 } from "@/lib/parcels/coffee/types";
 import { BrewComparison } from "./BrewComparison";
 import { BrewFields } from "./BrewFields";
-import { ChoiceGroup } from "./ChoiceGroup";
 import { CupFields } from "./CupFields";
-import { DeleteControl } from "./DeleteControl";
 import { ScoreCharts } from "./ScoreCharts";
 import { TagInput } from "./TagInput";
 import { TickRow } from "./TickRow";

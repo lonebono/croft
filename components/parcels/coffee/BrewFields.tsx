@@ -1,8 +1,8 @@
+import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import type { BrewDraft } from "@/lib/parcels/coffee/drafts";
 import { BREW_METHODS, type Bean } from "@/lib/parcels/coffee/types";
 import { BeanCombobox } from "./BeanCombobox";
 import { BeanFields } from "./BeanFields";
-import { ChoiceGroup } from "./ChoiceGroup";
 import { NumberStepper } from "./NumberStepper";
 
 type BrewFieldsProps = {

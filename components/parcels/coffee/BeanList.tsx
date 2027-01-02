@@ -1,7 +1,7 @@
 import Link from "next/link";
 // components/parcels/coffee/BeanList.tsx
+import { Dot } from "@/components/ui/Dot";
 import type { Bean, BeanAggregate } from "@/lib/parcels/coffee/types";
-import { Dot } from "./Dot";
 
 type BeanListProps = {
   beans: Bean[];

@@ -3,16 +3,12 @@
 import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import {
-  editBean,
-  removeBean,
-  type DeleteResult,
-  type SaveResult,
-} from "@/lib/parcels/coffee/actions";
+import { DeleteControl } from "@/components/ui/DeleteControl";
+import { TextField } from "@/components/ui/TextField";
+import type { DeleteResult, SaveResult } from "@/lib/last-change/types";
+import { editBean, removeBean } from "@/lib/parcels/coffee/actions";
 import type { Bean, NewBean } from "@/lib/parcels/coffee/types";
 import { BeanFields } from "./BeanFields";
-import { DeleteControl } from "./DeleteControl";
-import { TextField } from "./TextField";
 
 type BeanFormProps = {
   bean: Bean;

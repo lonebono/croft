@@ -1,10 +1,4 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
-// Manila is UTC+8 all year, no daylight saving
-const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-// Counts days, going up by one at midnight in Manila
-export const manilaDayNumber = (date: Date): number =>
-  Math.floor((date.getTime() + MANILA_OFFSET_MS) / DAY_MS);
+import { DAY_MS, MANILA_OFFSET_MS } from "@/lib/format";
 
 // Days are "2026-12-27" strings, which also sort and compare as text
 

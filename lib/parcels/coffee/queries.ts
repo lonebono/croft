@@ -2,6 +2,7 @@
 // client components. The server client is per-request (it reads the
 // session cookie), so each function creates its own instead of sharing a
 // module-level one.
+import { manilaDayNumber } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import {
@@ -15,7 +16,6 @@ import {
   Tag,
   CoffeeLogFilters,
 } from "./types";
-import { manilaDayNumber } from "./format";
 import {
   CoffeeLogNotFoundError,
   CoffeeLogReadError,

@@ -6,11 +6,11 @@ import {
   TILE_LINK_CLASS,
   TILE_PADDING,
 } from "@/components/layout/DashboardTile";
+import { Dot } from "@/components/ui/Dot";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { formatPrice } from "@/lib/parcels/coffee/format";
 import type { CoffeeLog, CoffeeOfTheDay } from "@/lib/parcels/coffee/types";
 import { BrewRadar } from "./BrewRadar";
-import { Dot } from "./Dot";
 
 type CoffeeTileProps = {
   // null when nothing is logged, "unavailable" when reading failed
