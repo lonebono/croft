@@ -2,6 +2,14 @@
 // on Vercel, so without this a morning brew would show the day before
 const TIME_ZONE = "Asia/Manila";
 
+export const DAY_MS = 24 * 60 * 60 * 1000;
+// Manila is UTC+8 all year, no daylight saving
+export const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+// Counts days, going up by one at midnight in Manila
+export const manilaDayNumber = (date: Date): number =>
+  Math.floor((date.getTime() + MANILA_OFFSET_MS) / DAY_MS);
+
 const yearInManila = (date: Date): string =>
   date.toLocaleString("en-US", { timeZone: TIME_ZONE, year: "numeric" });
 

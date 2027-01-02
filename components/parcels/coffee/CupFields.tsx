@@ -1,8 +1,8 @@
+import { SuggestField } from "@/components/ui/SuggestField";
 import type { CupDraft } from "@/lib/parcels/coffee/drafts";
 import type { CupSuggestions } from "@/lib/parcels/coffee/types";
 import { DayStepper } from "./DayStepper";
 import { NumberStepper } from "./NumberStepper";
-import { SuggestField } from "./SuggestField";
 
 type CupFieldsProps = {
   value: CupDraft;

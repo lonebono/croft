@@ -1,4 +1,4 @@
-// components/parcels/coffee/ChoiceGroup.tsx
+// components/ui/ChoiceGroup.tsx
 "use client";
 
 type ChoiceGroupProps<T extends string> = {

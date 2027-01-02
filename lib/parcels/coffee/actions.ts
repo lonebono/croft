@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { AppError } from "@/lib/errors";
-import { recordChange } from "@/lib/last-change/queries";
+import { finishSave } from "@/lib/last-change/finish-save";
+import type { DeleteResult, SaveResult } from "@/lib/last-change/types";
 import { BeanDeletedError, CoffeeLogNotFoundError } from "./errors";
 import { moveToDay } from "./format";
 import {
@@ -25,9 +26,6 @@ import {
   type UpdateBeanInput,
 } from "./schemas";
 import type { NewCoffeeLog } from "./types";
-
-export type SaveResult = { ok: boolean; error: string | null };
-export type DeleteResult = SaveResult;
 
 // Not exported: every export of a "use server" file is a public endpoint
 const resolveBeanId = async (
@@ -55,14 +53,6 @@ const toCoffeeLog = async (
   }
   const { day, ...log } = entry;
   return { ...log, brewedAt: moveToDay(await loggedAt(), day).toISOString() };
-};
-
-// Every successful action ends here, before any redirect(). The date sits in
-// the layout, which doesn't re-render on navigation, so the layout has to be
-// refreshed; that covers every page under it too.
-const finishSave = async (): Promise<void> => {
-  await recordChange();
-  revalidatePath("/", "layout");
 };
 
 // The `input` type checks the form at compile time only. A Server Action is a

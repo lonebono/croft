@@ -1,9 +1,9 @@
 // components/parcels/coffee/CoffeeHistory.tsx
 import Link from "next/link";
+import { Dot } from "@/components/ui/Dot";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { formatPrice, pickTags } from "@/lib/parcels/coffee/format";
 import type { Bean, CoffeeLog, Tag } from "@/lib/parcels/coffee/types";
-import { Dot } from "./Dot";
 
 const MAX_TAGS = 3;
 
