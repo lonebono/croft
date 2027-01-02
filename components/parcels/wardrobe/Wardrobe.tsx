@@ -23,9 +23,12 @@ type WardrobeProps = {
   items: ClothingItem[];
   // manilaDayNumber, from the server
   today: number;
+  // today's outfit: beside the clothes, and above them on phones, where a long
+  // list would bury it
+  aside: React.ReactNode;
 };
 
-export const Wardrobe = ({ items, today }: WardrobeProps) => {
+export const Wardrobe = ({ items, today, aside }: WardrobeProps) => {
   // What is open lives in the address (?item=...), so Back closes it
   const openId = useSearchParams().get("item");
   const openItem = items.find((item) => item.id === openId);
@@ -122,55 +125,62 @@ export const Wardrobe = ({ items, today }: WardrobeProps) => {
         </button>
       </div>
 
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-base">Clothes</h2>
-        {items.length > 0 && (
-          <button
-            type="button"
-            onClick={() =>
-              selected ? stopSelecting() : setSelected(new Set())
-            }
-            className="text-xs text-[var(--text-muted)] hover:text-[var(--accent)]"
-          >
-            {selected ? "cancel" : "select"}
-          </button>
-        )}
+      <div className="grid grid-cols-1 gap-10 md:grid-cols-[2fr_1fr]">
+        <section className="min-w-0">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="text-base">Clothes</h2>
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  selected ? stopSelecting() : setSelected(new Set())
+                }
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--accent)]"
+              >
+                {selected ? "cancel" : "select"}
+              </button>
+            )}
+          </div>
+
+          <ClothingList
+            items={items}
+            today={today}
+            selected={selected}
+            onPick={pick}
+          />
+
+          {/* stays in view while scrolling through a long list */}
+          {selected && (
+            <div className="sticky bottom-0 mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-2 border-t border-[var(--divider)] bg-[var(--bg-base)] py-4 text-sm">
+              {picked.length === 0 && (
+                <p className="py-1 text-xs text-[var(--text-muted)]">
+                  tap the pieces to send or bring back
+                </p>
+              )}
+              {home.length > 0 && (
+                <SelectionButton
+                  disabled={isPending}
+                  onClick={() => run(() => sendToLaundry(home), stopSelecting)}
+                >
+                  send {home.length} to laundry
+                </SelectionButton>
+              )}
+              {away.length > 0 && (
+                <SelectionButton
+                  disabled={isPending}
+                  onClick={() => run(() => bringBack(away), stopSelecting)}
+                >
+                  bring {away.length} back
+                </SelectionButton>
+              )}
+              {error && (
+                <p className="w-full text-[var(--highlight)]">{error}</p>
+              )}
+            </div>
+          )}
+        </section>
+        <div className="min-w-0 max-md:order-first">{aside}</div>
       </div>
-
-      <ClothingList
-        items={items}
-        today={today}
-        selected={selected}
-        onPick={pick}
-      />
-
-      {/* stays in view while scrolling through a long list */}
-      {selected && (
-        <div className="sticky bottom-0 mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-2 border-t border-[var(--divider)] bg-[var(--bg-base)] py-4 text-sm">
-          {picked.length === 0 && (
-            <p className="py-1 text-xs text-[var(--text-muted)]">
-              tap the pieces to send or bring back
-            </p>
-          )}
-          {home.length > 0 && (
-            <SelectionButton
-              disabled={isPending}
-              onClick={() => run(() => sendToLaundry(home), stopSelecting)}
-            >
-              send {home.length} to laundry
-            </SelectionButton>
-          )}
-          {away.length > 0 && (
-            <SelectionButton
-              disabled={isPending}
-              onClick={() => run(() => bringBack(away), stopSelecting)}
-            >
-              bring {away.length} back
-            </SelectionButton>
-          )}
-          {error && <p className="w-full text-[var(--highlight)]">{error}</p>}
-        </div>
-      )}
 
       {title !== undefined && (
         <Popup

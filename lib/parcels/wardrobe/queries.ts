@@ -7,10 +7,13 @@ import {
   ClothingNotFoundError,
   ClothingReadError,
   ClothingWriteError,
+  OutfitReadError,
+  OutfitWriteError,
 } from "./errors";
-import type { ClothingItem, NewClothingItem } from "./types";
+import type { ClothingItem, NewClothingItem, NewOutfit, Outfit } from "./types";
 
 const ITEMS = "clothing_items";
+const OUTFITS = "outfits";
 
 // Postgres error code for a primary key conflict
 const UNIQUE_VIOLATION = "23505";
@@ -75,6 +78,47 @@ export const markHome = async (ids: string[]): Promise<void> => {
   if (error) throw new ClothingWriteError(error.message);
 };
 
+// ---------- outfits ----------
+
+// By id, which is random: the order stays the same all day without following
+// the order the stylist thought of them
+export const getOutfits = async (): Promise<Outfit[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from(OUTFITS).select("*").order("id");
+  if (error) throw new OutfitReadError(error.message);
+  return (data ?? []).map(mapOutfitRow);
+};
+
+// Saves the new batch first, then removes older ones, so a failure in between
+// leaves extra ideas, never none. Only older ones: when two browsers refill at
+// the same moment, deleting everything else could remove both batches.
+export const replaceOutfits = async (outfits: NewOutfit[]): Promise<void> => {
+  const supabase = await createClient();
+  const batchId = crypto.randomUUID();
+  const { data, error } = await supabase
+    .from(OUTFITS)
+    .insert(
+      outfits.map((outfit) => ({
+        vibe: outfit.vibe,
+        scene: outfit.scene,
+        item_ids: outfit.itemIds,
+        batch_id: batchId,
+      })),
+    )
+    .select("created_at");
+  if (error) throw new OutfitWriteError(error.message);
+
+  // The same for the whole batch: one insert is one transaction
+  const { error: cleanupError } = await supabase
+    .from(OUTFITS)
+    .delete()
+    .lt("created_at", data[0].created_at);
+  // The new ideas are saved, and the next refill cleans up again
+  if (cleanupError) console.error(new OutfitWriteError(cleanupError.message));
+};
+
+// ---------- row mappers ----------
+
 // away_since is left out: only the laundry functions change it
 const toRow = (item: NewClothingItem) => ({
   id: item.id,
@@ -105,4 +149,12 @@ const mapItemRow = (row: Tables<"clothing_items">): ClothingItem => ({
   material: row.material,
   size: row.size,
   awaySince: row.away_since,
+});
+
+const mapOutfitRow = (row: Tables<"outfits">): Outfit => ({
+  id: row.id,
+  vibe: row.vibe,
+  scene: row.scene,
+  itemIds: row.item_ids,
+  createdAt: row.created_at,
 });
